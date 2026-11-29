@@ -24,6 +24,8 @@ Depois foi executado `expo prebuild --platform android --no-install` em **duas c
 
 Verificados no projeto gerado: `singleTask`, orientação livre, `adjustResize`, os dois schemes e exclusões SecureStore. O manifesto **Debug** permite cleartext para desenvolvimento LAN; o manifesto principal não ganhou permissão global de HTTP. Merge/compilação Release e rede no aparelho não foram executados; staging deverá exigir HTTPS. Hermes/New Architecture/edge-to-edge permanecem os padrões gerados do SDK. Artefatos gerados são ignorados e não são binários ou fontes nativas entregues no Git.
 
+A cópia de inspeção continha `package.json` com o mesmo nome do app e provocou aviso real de colisão Haste no Jest, mesmo com todos os testes aprovados. `modulePathIgnorePatterns` passou a excluir `.artifacts/`, como TypeScript/ESLint já faziam. As suítes em `tests/` continuam todas disponíveis; nova execução confirma a remoção do aviso.
+
 ADB, emulator, java/javac não encontrados no PATH; ADB também ausente no caminho padrão `%LOCALAPPDATA%\Android\Sdk`. Nenhum SDK/JDK grande foi instalado. Expo Go continua o caminho básico; scheme próprio, cold/warm links e persistência nativa exigem development build/aparelho.
 
 Referências oficiais consultadas: [development builds](https://docs.expo.dev/develop/development-builds/introduction/), [DevClient SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/dev-client/), [compilação local](https://docs.expo.dev/guides/local-app-development/) e [deep links](https://docs.expo.dev/linking/into-your-app/).

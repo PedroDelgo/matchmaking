@@ -17,3 +17,11 @@ supabase/.branches/
 backend/dist/
 backend/.invite-pepper
 supabase/signing_keys.json
+android/
+ios/
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+credentials.json

@@ -1,0 +1,25 @@
+# EAS uses this file instead of .gitignore. Keep private/local data out of archives.
+node_modules/
+.git/
+.expo/
+dist/
+coverage/
+.artifacts/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+android/
+ios/
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+credentials.json
+backend/
+supabase/

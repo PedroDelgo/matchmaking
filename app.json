@@ -10,7 +10,8 @@
       "expo-router",
       "expo-font",
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      ["expo-dev-client", { "launchMode": "most-recent" }]
     ],
     "web": {
       "bundler": "metro",

@@ -51,7 +51,7 @@ O preview local abre em `http://127.0.0.1:8081`. O servidor de preview serve a S
 npm.cmd run android
 ```
 
-Esse script abre um destino Android disponível. Para o Galaxy S25 Ultra com Expo Go compatível com SDK 58, use `npx.cmd expo start --go --lan --clear`, computador e telefone na mesma rede, e escaneie o QR no Expo Go. Confira o [roteiro Android da Etapa 4](docs/stage-4.md#galaxy-s25-ultra-expo-go-e-configuração-atual), com diagnóstico de LAN/túnel, autenticação e preparação de development build. O binário próprio exige SDK/JDK ou configuração de build em nuvem; `expo-dev-client` ainda não está instalado. Não houve homologação em aparelho nesta entrega.
+Esse script abre um destino Android disponível no Expo Go. Para o Galaxy S25 Ultra com Expo Go compatível com SDK 58, use `npx.cmd expo start --go --lan --clear`, computador e telefone na mesma rede, e escaneie o QR no Expo Go. A [preparação Android 6A](docs/stage-6a.md) inclui diagnóstico seguro, critérios de rede, Auth/Realtime, development build e matriz de homologação. `expo-dev-client` está instalado; o binário próprio exige SDK/JDK ou build hospedado autorizado. Não houve homologação em aparelho nesta entrega.
 
 ### iOS
 
@@ -101,7 +101,7 @@ supabase/                    Configuração local, migrations e asserts de acess
 | ------------------------ | ------------------------------------------ |
 | `npm.cmd start`          | Servidor Expo                              |
 | `npm.cmd run web`        | Desenvolvimento web                        |
-| `npm.cmd run android`    | Abrir emulador Android                     |
+| `npm.cmd run android`    | Abrir destino Android no Expo Go           |
 | `npm.cmd run ios`        | Abrir simulador iOS no macOS               |
 | `npm.cmd run typecheck`  | TypeScript strict                          |
 | `npm.cmd run lint`       | ESLint com configuração Expo               |
@@ -275,14 +275,37 @@ Remoção de acesso retira o snapshot quando a invalidação chega ou na revalid
 
 Validação local final: **199 Jest/30 suítes, 112 Playwright, 48 PostgreSQL, 5 Node, 15 Auth e 10 Realtime**, aprovados. A prova Realtime usa WebSockets reais, rollback, revogação, entrega invertida/duplicada e reinício isolado do serviço. TypeScript/lint, builds web/backend, bundles Hermes Android/iOS e compatibilidade Expo passaram. A execução em aparelhos permanece pendente.
 
+## Preparação Android e staging — Etapa 6A
+
+A [6A](docs/stage-6a.md) prepara Expo Go e development build, sem publicar serviços. `expo-dev-client`/`expo-system-ui` foram acrescentados com versões compatíveis com o Expo **58.0.26** instalado, sem upgrade de Expo/React Native. O prebuild Android em cópia isolada validou schemes, teclado resize, tema light e exclusões SecureStore. Não houve Gradle, APK/IPA, aparelho ou build EAS. `eas.json` e `.easignore` preparam um futuro build interno; não há conta/projectId vinculado.
+
+Diagnóstico somente leitura:
+
+```powershell
+# Web no computador, preservando .env.local:
+$env:EXPO_PUBLIC_MATCHMAKING_API_URL = 'http://127.0.0.1:8090'
+npm.cmd run mobile:setup -- --mode web
+npm.cmd run mobile:test
+# Android LAN: substituir pelo IPv4 privado atualmente atribuído ao PC:
+npm.cmd run mobile:setup -- --mode android --ip 192.168.0.156
+# Para development build instalado, acrescentar:
+# --callback matchmaking://auth/callback
+```
+
+Exit 1 identifica configuração ausente/divergente; o diagnóstico não sobrescreve arquivos, inicia serviços ou configura firewall. O IP acima foi observado nesta entrega e pode mudar. **Antes de ligar os serviços para LAN, siga o gate de isolamento do relatório:** a inspeção encontrou perfil Público, regras amplas existentes para Node/Docker e portas Docker de banco/Mailpit em todas as interfaces. Não se declara a LAN segura com base no IPv4 privado ou na regra de firewall sugerida. PostgreSQL/54322 e Mailpit/54324 não devem chegar ao telefone. A stack Matchmaking foi parada com backup ao encerrar a validação; dados/chaves/pepper permanecem preservados.
+
+Com SDK/JDK e telefone preparados, `npm.cmd run android:build:local` compila/instala o development build; depois `npm.cmd run android:dev` inicia Metro para ele. Para Expo Go, `start`/`android`/`ios` mantêm `--go` explícito. O [roteiro](docs/stage-6a.md#procedimento-lan-reproduzível--não-executado-no-s25) separa processos, URLs, callback PKCE, perfil/regras e validações do S25. O túnel Expo não encaminha Auth/API/Realtime.
+
+Corrigidos links de convite quentes/atrasados e redução de movimento do QR. Validação: **208 Jest/32 suítes, 112 Playwright, 48 PostgreSQL, 15 Auth, 10 Realtime, cinco Node backend e nove Node mobile**, aprovados, além de TypeScript/lint e exportações. O [plano de staging](docs/staging-plan.md) define infraestrutura separada, HTTPS/WSS, SMTP/CAPTCHA, segredos, revogação, backups, limites/custos qualitativos e gates da 6B. Nenhum recurso externo foi criado. Homologação física e alinhamento ao catálogo Expo online continuam pendentes; o relatório distingue a checagem offline da divergência online.
+
 ## Limitações e próxima etapa
 
 Identidade/perfil, campeonatos remotos, convites e sincronização funcionam com os serviços locais configurados. Notificações push e operação pública continuam pendentes. Não há backup remoto ou ambiente de produção. O cache remoto é de memória por identidade; o journal separado guarda tentativas exatas, nomes/snapshots e, durante uma aceitação pendente, a credencial do convite. Não guarda tokens de sessão e não é sincronização offline. Pontos corridos e fase de grupos continuam futuros. Limpar dados ou desinstalar pode remover campeonatos locais e metadados de retomada.
 
 A validação web foi feita no Chromium em quatro larguras (1440, 768, 375 e 320 px), com toque simulado nos projetos tablet e mobile. Safari, Firefox, aparelhos Android/iOS, leitores de tela e fontes ampliadas ainda precisam de homologação. A compilação de bundles não comprova execução nativa em aparelho.
 
-A auditoria npm repetida na Etapa 5E apontou 22 alertas moderados e nenhum alto/crítico. As versões compatíveis do SDK foram preservadas; não foi aplicado `audit fix --force`. A revisão dos alertas transitivos continua pendente antes de publicação. Veja o [relatório 5E](docs/stage-5e.md).
+A auditoria npm repetida na Etapa 6A apontou 22 alertas moderados e nenhum alto/crítico; com `--omit=dev`, 20 moderados. As origens e limites de atualização estão no [plano de staging](docs/staging-plan.md#auditoria-de-dependências-da-6a). Não foi aplicado `audit fix --force`. O catálogo Expo online recomenda patches/minor diferentes; a matriz do SDK instalado foi mantida e conferida offline, com a limitação registrada no [relatório 6A](docs/stage-6a.md).
 
-**Próximo passo:** homologar sincronização e reconexão em dois dispositivos Android/iPhone e medir carga/fan-out antes de definir a operação pública. Persistência nativa, deep links, teclado e acessibilidade em aparelho continuam pendentes, assim como domínio/TLS, proteção contra abuso, retenção global e recuperação de backups.
+**Próximo passo:** executar a matriz S25/PC e registrar evidências; só então iniciar a 6B com autorização para serviços externos e teto de gastos. Persistência nativa, deep links, teclado e acessibilidade em aparelho continuam pendentes, assim como domínio/TLS, proteção contra abuso, carga/fan-out, retenção e restauração.
 
 Decisões visuais e referências: [docs/design-decisions.md](docs/design-decisions.md). O envio do código ao GitHub é separado da publicação do aplicativo. Nenhum deploy ou publicação em loja foi realizado.

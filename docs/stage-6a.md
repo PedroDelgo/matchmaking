@@ -2,6 +2,8 @@
 
 Iniciada em **29/11/2026**, no Windows/PowerShell, Node **24.22.1**. Esta etapa prepara a homologação; não há acesso ao Galaxy S25 Ultra, execução nativa, APK/IPA, build EAS, ambiente remoto, push ou deploy.
 
+**Preparação 6A entregue no computador:** configuração Android/development build, diagnóstico LAN sem mutação, correções reproduzidas, matriz manual e plano de staging. **208 Jest, 112 Playwright, 48 PostgreSQL, 15 Auth, 10 Realtime, 5 Node backend e 9 Node mobile** aprovados. Homologação física, liberação segura da LAN e alinhamento ao catálogo Expo online permanecem gates explícitos.
+
 ## Auditoria inicial e preservação
 
 `main` em **`2d69ea4`**, limpa e sincronizada com `origin/main`. Os oito commits da 5E já foram enviados por autorização posterior; o estado ao encerrar o relatório 5E é histórico. Status, branch, 30 commits, diffs normal/cached e arquivos não rastreados foram examinados antes das edições. Nenhum AGENTS adicional foi encontrado.
@@ -42,7 +44,7 @@ Interface Ethernet encontrada em **192.168.0.156**, gateway **192.168.0.1**. End
 
 Portas necessárias: Expo/Metro 8081, API 8090, Supabase Auth/Data API/WebSocket 54321. PostgreSQL 54322 e Mailpit 54324 **não devem ser acessíveis pelo telefone**; seu isolamento é gate anterior ao teste. HTTP LAN web não garante WebCrypto; o caminho nativo de desenvolvimento é distinto de uma futura origem HTTPS de staging.
 
-A consulta encontrou regras **Allow** existentes para Node/Docker no perfil Público e bindings Docker `0.0.0.0`/`::` para 54321, 54322 e 54324. Portanto **não se comprovou isolamento de banco/Mailpit na LAN**; a simples ausência de uma regra nova não garante bloqueio. Não alteramos essas regras. A stack deste projeto será parada com backup padrão ao terminar as provas, preservando volumes; o roteiro abaixo exige isolamento/verificação antes de reiniciá-la para o S25.
+A consulta encontrou regras **Allow** existentes para Node/Docker no perfil Público, TCP/UDP com porta/origem `Any`, e bindings Docker `0.0.0.0`/`::` para 54321, 54322 e 54324. Portanto **não se comprovou isolamento de banco/Mailpit na LAN**; a simples ausência de uma regra nova não garante bloqueio. Não alteramos essas regras. A stack deste projeto **foi parada com backup padrão** ao terminar as provas, preservando volumes; o roteiro abaixo exige isolamento/verificação antes de reiniciá-la para o S25.
 
 ## Checkpoint B — inspeção sem mutação
 
@@ -64,6 +66,17 @@ Encontrados e corrigidos problemas reproduzíveis, sem alterar layout/design sys
 **Nove novos casos Jest**: dois QR, seis links nativos e um web. Sete casos falharam antes de suas correções; os demais preservam retorno de Auth/serialização. O total final de **208 testes/32 suítes** passou, com TypeScript app/backend e ESLint. Isso é prova da lógica React e das cercas, não entrega de deep link pelo Android real. Cadastro, confirmação, refresh, logout, recuperação e convidado foram novamente exercitados no Auth local real; sem enfraquecer PKCE/JWT.
 
 Skill Refero e guia de movimento consultados, referência travada no componente e [design existente](design-decisions.md). A consulta ao catálogo retornou `NO_SUBSCRIPTION`. Sem novos assets, cor, fonte, animação pesada ou redesign.
+
+| Área inspecionada | Implementação preservada | O que ainda exige aparelho |
+| --- | --- | --- |
+| Shell/teclado | Safe areas, KeyboardAvoidingView e navegação inferior oculta com teclado | Teclado Samsung, resize e barras/gestos com edge-to-edge |
+| Voltar/modais | BackHandler por foco na criação; onRequestClose, scroll e insets nos modais | Botão/gesto de voltar e roteamento pelo sistema |
+| Layout/fonte | Coluna única com fonte ampliada, rodadas mobile e árvore horizontal medida | Escala real do Android, nomes longos, rotação e ausência de corte |
+| Animações | Redução de movimento e cancelamento de timers ao sair; campeão não repete por reconexão | Fluidez real, TalkBack e suspensão sob pressão de memória |
+| Auth/ciclo | AppState pausa/retoma refresh, revalida identidade e remove listeners | KeyStore/SecureStore real, processo encerrado e refresh após suspensão |
+| Realtime | Leases compartilhados, teardown, backoff e GET antes/depois do join | Troca Wi-Fi/dados móveis, app suspenso e consumo real |
+
+Não foram feitos ajustes especulativos de layout nem medições de FPS, memória, bateria ou desempenho do S25. Os testes web em larguras pequenas e os mocks nativos não comprovam esses resultados.
 
 ## Expo Go, instalação própria e ferramentas
 
@@ -143,6 +156,10 @@ No terminal do Expo, mantendo a chave **pública** existente de `.env.local`, se
 ```powershell
 $env:EXPO_PUBLIC_SUPABASE_URL = 'http://192.168.0.156:54321'
 $env:EXPO_PUBLIC_MATCHMAKING_API_URL = 'http://192.168.0.156:8090'
+# Repetir somente os valores públicos do servidor para o diagnóstico completo:
+$env:MATCHMAKING_DEV_HOST = '192.168.0.156'
+$env:MATCHMAKING_INVITE_BASE_URL = 'http://192.168.0.156:8081'
+$env:CORS_ORIGINS = 'http://127.0.0.1:8081,http://localhost:8081,http://192.168.0.156:8081'
 npm.cmd run mobile:setup -- --mode android --ip 192.168.0.156
 npx.cmd expo start --go --lan --clear --port 8081
 ```
@@ -227,9 +244,38 @@ O [plano de staging](staging-plan.md) foi criado e revisado com fontes oficiais:
 
 Revogação criptográfica imediata de access JWT continua não implementada. Proposta: janela curta explícita e verificação de sessão para operações sensíveis, cobrindo também Data API/Realtime antes de prometer logout global. Ownership anônimo continua negado pelo serviço/banco. Pepper/chaves locais preservados; retenção/rotação versionada, eliminação de journal/recibos e recuperação após restore continuam decisões operacionais pendentes.
 
-Auditoria após `expo-dev-client`: **22 moderados** no grafo completo e **20 com omit=dev**, zero altos/críticos. Duas origens reais são `glob`/`minimatch`, propagadas por fingerprint/Jest/cobertura; o plano lista versões, advisories e candidatos incompatíveis. Não foi aplicado downgrade/override forçado. Essa contagem não prova inclusão no Hermes nem exposição de uma API específica. A adição de SystemUI também manteve 22 alertas no npm install; a auditoria final completa será registrada no fechamento.
+Auditoria repetida após as duas dependências nativas: **22 moderados** no grafo completo e **20 com omit=dev**, zero altos/críticos. Duas origens reais são `glob`/`minimatch`, propagadas por fingerprint/Jest/cobertura; o plano lista versões, advisories e candidatos incompatíveis. Não foi aplicado downgrade/override forçado. Essa contagem não prova inclusão no Hermes nem exposição de uma API específica. Nenhum novo alerta direto foi apontado nas duas bibliotecas adicionadas; isso não é garantia de segurança.
 
-## Validação — fechamento em andamento
+## Comandos de regressão
+
+Executados nesta etapa, com Node 24 e stack local; DB/Auth/Realtime/E2E devem rodar em sequência. O runner Realtime interrompe somente seu container local identificado e o restaura; não rodar junto de outra prova/aplicação que dependa dele. Antes de iniciar a stack em uma rede, atender ao gate de isolamento acima.
+
+```powershell
+npm.cmd run typecheck
+npm.cmd run backend:typecheck
+npm.cmd run lint
+npm.cmd test -- --silent
+npm.cmd run mobile:test
+npm.cmd run backend:test
+npm.cmd run backend:test:db:local
+npm.cmd run backend:test:auth
+$env:MATCHMAKING_TEST_REALTIME_RESTART = '1'
+try {
+  npm.cmd run backend:test:realtime
+} finally {
+  Remove-Item Env:MATCHMAKING_TEST_REALTIME_RESTART
+}
+$env:PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+npm.cmd run test:auth:e2e
+# Somente depois de encerrar o E2E que usa dist:
+$env:EXPO_PUBLIC_MATCHMAKING_API_URL = 'http://127.0.0.1:8090'
+npm.cmd run build:web
+npx.cmd expo export --platform android --platform ios --output-dir .artifacts/stage6a-native
+```
+
+Também executado `npm.cmd run check:deps`, com divergência online descrita acima; não é uma aprovação. Para reproduzir a comparação limitada à matriz instalada, usar `EXPO_OFFLINE=1` somente durante `check:deps` e remover a variável depois. A instalação das duas bibliotecas usou essa matriz para preservar SDK/RN; o lock registra as versões concretas. Auditorias `npm.cmd audit --json` e `npm.cmd audit --omit=dev --json` foram lidas sem aplicar correções. Não houve `npm ci` limpo nesta execução; o comando permanece disponível para uma nova instalação reproduzível.
+
+## Validação final no computador
 
 | Verificação | Evidência atual |
 | --- | --- |
@@ -240,18 +286,26 @@ Auditoria após `expo-dev-client`: **22 moderados** no grafo completo e **20 com
 | PostgreSQL real | 48 aprovados; migrations/asserts em banco descartável |
 | Auth real | 15 no runner aprovados |
 | Realtime real | 10 no runner aprovados, inclusive restart |
-| Playwright | 112 casos em execução com build fixo; resultado ainda não presumido |
+| Playwright | **112 aprovados em 18,1 min**, sem falhas/skips, nas quatro larguras existentes |
 | Expo config/prebuild | Introspecção e prebuild Android isolado aprovados, sem APK/Gradle |
-| Hermes Android/iOS | Exportações aprovadas; repetição com SystemUI em fechamento |
-| Web/backend | Build dos runners aprovado; reexport web estável após E2E pendente |
+| Hermes Android/iOS | Exportações finais com SystemUI aprovadas; sem APK/IPA ou aparelho |
+| Web/backend | Aprovados; web final reexportada com API estável em `http://127.0.0.1:8090` após o E2E |
 | Expo check | Online divergente; matriz instalada offline aprovada com aviso explícito |
 | Auditoria npm | 22 moderados / omit-dev 20; zero altos/críticos |
 
-As integrações usam PostgreSQL/Auth/Realtime reais, preservando concorrência/idempotência/RLS. Os testes novos de UI isolam APIs nativas para exercer lógica React e não alegam equivalência a aparelho. Não foram removidos testes para obter aprovação. Traces/screenshots sensíveis permanecem desligados nos arquivos de integração. O build web da suíte não será substituído durante sua execução.
+As integrações usam PostgreSQL/Auth/Realtime reais, preservando concorrência/idempotência/RLS. Os 112 casos anteriores foram preservados: Auth, importação, convites/QR, jornadas com sessões independentes, offline, conflitos, correções e remoção. Os testes novos de UI isolam APIs nativas para exercer lógica React e não alegam equivalência a aparelho. Não foram removidos testes para obter aprovação. Traces/screenshots sensíveis permanecem desligados nos arquivos de integração. O build web da suíte permaneceu fixo durante sua execução.
+
+O frontend de links/QR estava finalizado antes do export usado pelo E2E. Durante a matriz foi acrescentado o plugin nativo SystemUI após o aviso do prebuild, sem novo import ou mudança de lógica React/web. Prebuild, Hermes, TypeScript/lint e os 208 Jest foram repetidos com essa configuração final. O bundle web estável foi reexportado após a matriz; manteve 1344 módulos, com as mesmas telas de competição.
+
+Antes de parar a stack, a inspeção confirmou **sete migrations, 17 tabelas de domínio com RLS, publicação dedicada INSERT-only e política de canal privado**. **Zero bancos/logins temporários, contas Auth de teste/anônimas e e-mails temporários remanescentes**. Configuração pública de Auth confere com a stack local. Busca específica por segredos conhecidos do operador, chave privada e pepper em **277 arquivos** revisáveis e artefatos web/Hermes: zero ocorrências, sem imprimir valores. Isso não é auditoria completa de segurança.
+
+Os padrões `.easignore` foram verificados contra caminhos de env real, pepper, chave de assinatura, artefatos/keystore e fontes necessárias; segredos ficaram excluídos e app/config/lock permaneceram incluídos. Não foi gerado nem enviado arquivo EAS. A configuração do futuro upload ainda exige revisão própria antes de autorização externa.
+
+Depois das verificações, `supabase stop --project-id matchmaking` concluiu com `backup:true`. Somente a stack deste projeto foi encerrada; não houve reset ou exclusão de dados. Não deixamos esses serviços publicados enquanto o gate de rede permanece pendente. Docker e outros projetos não foram encerrados. A consulta somente leitura ao remoto confirmou `origin/main` em `2d69ea4`, sem enviar os commits 6A.
 
 ## Arquivos, checkpoints e continuidade
 
-Configuração/dependências: `app.json`, `package.json`/lock, `eas.json`, `.gitignore`, `.easignore`. Tooling: `scripts/mobile-setup.mjs` e testes. Correções: `InviteQr.tsx`, `InviteScreen.tsx`, duas novas suítes RNTL. Documentação: este relatório, `staging-plan.md` e README. Motor, domínio de torneios, Zustand/envelope, tema e logo não mudaram.
+Configuração/dependências: `app.json`, `package.json`/lock, `eas.json`, `.gitignore`, `.easignore`, `jest.config.cjs`. Tooling: `scripts/mobile-setup.mjs` e testes. Correções: `InviteQr.tsx`, `InviteScreen.tsx`, duas novas suítes RNTL. Documentação: este relatório, `staging-plan.md` e README. Motor, domínio de torneios, Zustand/envelope, tema e logo não mudaram.
 
 | Commit | Checkpoint |
 | --- | --- |
@@ -259,5 +313,21 @@ Configuração/dependências: `app.json`, `package.json`/lock, `eas.json`, `.git
 | `901cd25` | Diagnóstico somente leitura web/LAN/staging e nove testes |
 | `5b5f23d` | Links nativos/web, respostas tardias e movimento do QR |
 | `7047def` | Tema Android light e prebuild nativo isolado |
+| `3388df4` | Roteiro de homologação e arquitetura/gates de staging |
+| `3aff33c` | Artefatos de inspeção fora da resolução de módulos Jest |
+| Commit deste relatório | Fechamento da 6A; hash em `git log` e na resposta final |
 
-Stage seletivo, autor histórico somente por comando, sem alterar configuração Git. Nenhum reset/amend/clean/push/deploy, segredo, env real, binário ou artefato no Git. Próximo checkpoint: plano de staging e procedimentos; depois finalizar matriz E2E, inspeções, parar somente a stack deste projeto com backup e registrar o estado final.
+Stage seletivo, autor histórico somente por comando, sem alterar configuração Git. Nenhum reset/amend/clean/push/deploy, segredo, env real, binário ou artefato no Git. Estado ao encerrar: **`main` limpa, sete commits locais à frente de `origin/main`**, todos desta etapa. O hash do fechamento está em `git log` e na resposta final.
+
+## Entrega e próximos gates
+
+- [x] Preparação Expo Go/development build e configuração Android verificadas localmente.
+- [x] Diagnóstico somente leitura, procedimentos LAN/PKCE, matriz S25 e formato de retorno entregues.
+- [x] Bugs reproduzidos corrigidos, regressões executadas e fontes/dados locais preservados.
+- [x] Auditoria de segurança/dependências e plano de staging sem recursos externos.
+- [ ] Confirmar rede confiável, revisar regras e provar isolamento das portas de dados antes de ligar a LAN.
+- [ ] Disponibilizar SDK/JDK/build instalado e executar a matriz real no S25; iOS continua sem homologação.
+- [ ] Resolver a divergência Expo online e revisar advisories antes de distribuir build externo.
+- [ ] Autorizar explicitamente serviços/orçamento e cumprir os gates do plano antes da 6B.
+
+Não há requisito de dispositivo declarado homologado. A próxima ação é executar o procedimento no S25 e registrar resultados; a 6B deve começar fechada e condicionada às autorizações e provas operacionais, sem publicar o protótipo local diretamente.

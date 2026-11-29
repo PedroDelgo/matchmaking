@@ -124,7 +124,7 @@ Para a web, sessão em localStorage exige proteção de origem contra XSS: reduz
 
 ## Auditoria de dependências da 6A
 
-Consulta somente leitura ao registro em **29/11/2026**: `npm audit --json` retornou **22 moderados, zero altos/críticos**. A primeira tentativa foi bloqueada pela sandbox/rede; a repetição autorizada obteve o JSON real. A auditoria foi repetida após a preparação do development client `58.0.22` e confirmou as mesmas contagens/origens. `npm audit --omit=dev --json` confirmou **20 moderados**, também zero altos/críticos. Não houve `audit fix` nem instalação para corrigir esses advisories; a adição do development client pertence à preparação Android documentada na 6A.
+Consulta somente leitura ao registro em **29/11/2026**: `npm audit --json` retornou **22 moderados, zero altos/críticos**. A primeira tentativa foi bloqueada pela sandbox/rede; a repetição autorizada obteve o JSON real. A auditoria foi repetida após `expo-dev-client 58.0.22` e novamente após `expo-system-ui 58.0.7`, confirmando as mesmas contagens/origens. `npm audit --omit=dev --json` confirmou **20 moderados**, também zero altos/críticos. Não houve `audit fix` nem instalação para corrigir esses advisories; as duas bibliotecas pertencem à preparação Android documentada na 6A.
 
 Os 22 nomes são nós afetados do grafo npm; não representam 22 falhas independentes. O relatório contém dois advisories de origem:
 

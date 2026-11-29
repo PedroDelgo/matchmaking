@@ -100,9 +100,11 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const onIncomingUrl = () => {
+      generation.current++;
       const next = capture();
       setAccepted(null);
       setDisplayName("");
+      setCode("");
       setPreview(null);
       setError(next.error);
       if (next.credential) {
@@ -128,25 +130,32 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
       incomingUrl === lastNativeUrl.current
     )
       return;
-    lastNativeUrl.current = incomingUrl;
+    let next: InviteCredential | null = null,
+      incomingError = "";
+    try {
+      next = invitationFromUrl(incomingUrl);
+      // Returning from Auth must retain the invitation that initiated login.
+      if (!next) return;
+    } catch {
+      incomingError = invitationMessage(new Error("INVALID_INVITE"));
+    }
+    // A different link invalidates pending previews and the UI result of an
+    // acceptance already sent. Its durable journal still records that request.
+    generation.current++;
     let active = true;
     void Promise.resolve().then(() => {
       if (!active) return;
-      try {
-        const next = invitationFromUrl(incomingUrl);
-        if (next) {
-          rememberInvitation(next);
-          setCredential((previous) =>
-            previous?.kind === next.kind && previous.value === next.value
-              ? previous
-              : next,
-          );
-          setAccepted(null);
-          setError("");
-        }
-      } catch {
-        setError(invitationMessage(new Error("INVALID_INVITE")));
-      }
+      // An effect cancelled before this point must not consume the URL.
+      lastNativeUrl.current = incomingUrl;
+      forgetInvitation();
+      if (next) rememberInvitation(next);
+      setCredential(next);
+      setPreview(null);
+      setAccepted(null);
+      setDisplayName("");
+      setCode("");
+      setLoading(!!next);
+      setError(incomingError);
     });
     return () => {
       active = false;
@@ -156,8 +165,10 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
     if (!credential) return;
     const controller = new AbortController();
     let active = true;
+    const previewGeneration = generation.current;
+    const current = () => active && previewGeneration === generation.current;
     void Promise.resolve().then(() => {
-      if (!active) return;
+      if (!current()) return;
       setLoading(true);
       setPreview(null);
       setError("");
@@ -167,13 +178,13 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
         controller.signal,
       )
         .then((result) => {
-          if (active) setPreview(result);
+          if (current()) setPreview(result);
         })
         .catch((reason) => {
-          if (active) setError(invitationMessage(reason));
+          if (current()) setError(invitationMessage(reason));
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (current()) setLoading(false);
         });
     });
     return () => {
@@ -284,7 +295,9 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
         );
     } finally {
       operation.current = false;
-      if (live.current && currentGeneration === generation.current) {
+      // Keep physical requests serialized across a link change, then release
+      // the busy state without publishing the previous invitation's result.
+      if (live.current) {
         setBusy(false);
         await checkPending();
       }

@@ -44,6 +44,19 @@ O script lê configuração/env em memória, omite chaves e valores de erro, rec
 
 **Nove testes Node** passaram, incluindo CLI sem mutação e ausência de segredos no output. Inspeção real recusou prontidão Android pois o ambiente permanece loopback, sem callback Expo Go LAN e sem bind/CORS/origem de convite LAN. Isso é o comportamento esperado antes da preparação manual. Na inspeção web, a variável de URL da API não estava no arquivo público existente; o script pede defini-la no processo, conforme o procedimento anterior, sem sobrescrever `.env.local`.
 
+## Checkpoint C — links e movimento
+
+Encontrados e corrigidos problemas reproduzíveis, sem alterar layout/design system:
+
+- A ampliação do QR usava fade apesar da preferência de movimento reduzido. Agora reutiliza `useReducedMotion` e o fechamento Android preserva o QR original.
+- Link nativo quente inválido mantinha prévia/apelido/continuação do convite anterior. Trocar A→B podia receber resposta tardia da prévia ou do aceite A e substituir B. Novo link agora limpa o estado, invalida gerações e preserva o journal da requisição já enviada, sem reenviar o POST.
+- O processamento da primeira URL era deduplicado antes de sua microtask executar; remontagem de efeitos podia cancelar o processamento e perder o link. A marcação agora só ocorre quando o efeito vivo consome a URL.
+- A mesma corrida de aceite foi confirmada no handler web de `hashchange`/`popstate` e corrigida; o fragmento continua removido antes das requisições.
+
+**Nove novos casos Jest**: dois QR, seis links nativos e um web. Sete casos falharam antes de suas correções; os demais preservam retorno de Auth/serialização. O total final de **208 testes/32 suítes** passou, com TypeScript app/backend e ESLint. Isso é prova da lógica React e das cercas, não entrega de deep link pelo Android real. Cadastro, confirmação, refresh, logout, recuperação e convidado foram novamente exercitados no Auth local real; sem enfraquecer PKCE/JWT.
+
+Skill Refero e guia de movimento consultados, referência travada no componente e [design existente](design-decisions.md). A consulta ao catálogo retornou `NO_SUBSCRIPTION`. Sem novos assets, cor, fonte, animação pesada ou redesign.
+
 ## Próximos checkpoints
 
-Em andamento: revisão de links nativos quentes e redução de movimento do QR, roteiro com critérios de aprovação e plano operacional. Depois: testes finais, navegador completo, exportações, limpeza de fixtures e commits seletivos. Esses itens ainda não são declarados concluídos neste checkpoint.
+Em andamento: roteiro com critérios de aprovação, plano operacional e matriz completa de navegador. Depois: exportação web estável, inspeção de segredos/fixtures e fechamento documental. Os bundles Hermes Android/iOS finais já foram exportados; não são APK/IPA. Esses itens pendentes não são declarados concluídos neste checkpoint.

@@ -3,10 +3,12 @@ import { Modal, ScrollView, View, useWindowDimensions } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { invitationQr } from "../features/invites/qr";
+import { useReducedMotion } from "../hooks/useReducedMotion";
 import { colors } from "../theme/tokens";
 import { Button, LoadingState, Notice, Panel, Text } from "./ui";
 
 export function InviteQr({ value }: { value: string }) {
+  const reduced = useReducedMotion();
   const [result, setResult] = useState<{
       value: string;
       symbol?: ReturnType<typeof invitationQr>;
@@ -67,7 +69,7 @@ export function InviteQr({ value }: { value: string }) {
       <Modal
         visible={expanded}
         transparent
-        animationType="fade"
+        animationType={reduced ? "none" : "fade"}
         onRequestClose={() => setExpanded(false)}
       >
         <View

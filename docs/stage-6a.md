@@ -38,7 +38,7 @@ Auditoria npm inicial: 22 moderados, zero altos/críticos. O [plano de staging](
 
 Interface Ethernet encontrada em **192.168.0.156**, gateway **192.168.0.1**. Endereço pode mudar. A interface WSL tem outro IPv4 privado e não é assumida como rota do telefone. **O perfil Ethernet atual é Público**, conforme consulta somente leitura. Não houve alteração de perfil/regras/firewall. Antes de testar LAN, o usuário deve confirmar que está em rede confiável e ajustar o perfil para Privado se apropriado; não criar exceção ampla em rede Pública.
 
-Portas necessárias: Expo/Metro 8081, API 8090, Supabase Auth/Data API/WebSocket 54321. PostgreSQL 54322 e Mailpit 54324 permanecem fora do acesso do telefone. HTTP LAN web não garante WebCrypto; o caminho nativo de desenvolvimento é distinto de uma futura origem HTTPS de staging.
+Portas necessárias: Expo/Metro 8081, API 8090, Supabase Auth/Data API/WebSocket 54321. PostgreSQL 54322 e Mailpit 54324 **não devem ser acessíveis pelo telefone**; seu isolamento é gate anterior ao teste. HTTP LAN web não garante WebCrypto; o caminho nativo de desenvolvimento é distinto de uma futura origem HTTPS de staging.
 
 A consulta encontrou regras **Allow** existentes para Node/Docker no perfil Público e bindings Docker `0.0.0.0`/`::` para 54321, 54322 e 54324. Portanto **não se comprovou isolamento de banco/Mailpit na LAN**; a simples ausência de uma regra nova não garante bloqueio. Não alteramos essas regras. A stack deste projeto será parada com backup padrão ao terminar as provas, preservando volumes; o roteiro abaixo exige isolamento/verificação antes de reiniciá-la para o S25.
 
@@ -63,6 +63,199 @@ Encontrados e corrigidos problemas reproduzíveis, sem alterar layout/design sys
 
 Skill Refero e guia de movimento consultados, referência travada no componente e [design existente](design-decisions.md). A consulta ao catálogo retornou `NO_SUBSCRIPTION`. Sem novos assets, cor, fonte, animação pesada ou redesign.
 
-## Próximos checkpoints
+## Expo Go, instalação própria e ferramentas
 
-Em andamento: roteiro com critérios de aprovação, plano operacional e matriz completa de navegador. Depois: exportação web estável, inspeção de segredos/fixtures e fechamento documental. Os bundles Hermes Android/iOS finais já foram exportados; não são APK/IPA. Esses itens pendentes não são declarados concluídos neste checkpoint.
+| Caminho | Uso nesta etapa | Limite |
+| --- | --- | --- |
+| Expo Go compatível com SDK 58 | Navegação, criação, código de convite, Realtime e teste inicial de layout | O binário é do Expo Go; `matchmaking://` e configurações próprias não são homologados nele |
+| Development build Android | Scheme próprio, links, SecureStore, Back/Share, fechamento/reabertura e configuração nativa | Configurado e prebuild validado; compilação/instalação não executadas sem SDK/JDK/aparelho |
+| Hermes Android/iOS | Verificar empacotamento JavaScript | Não é APK/IPA, Gradle, Keychain/Keystore ou execução nativa |
+| EAS hospedado | Alternativa futura para gerar APK sem toolchain local | Exige autorização explícita, conta e revisão do arquivo enviado; nada executado |
+
+Para compilar no Windows, instalar Android Studio/SDK conforme [o guia oficial](https://docs.expo.dev/workflow/android-studio-emulator/), JDK 17, Platform 36 e build/platform tools indicados pelo SDK. Configurar `JAVA_HOME`, `ANDROID_HOME` e PATH conforme seus diretórios reais; não copiar valores de outro computador. Conferir `java -version` e `adb version`. No S25, habilitar opções de desenvolvedor/depuração USB e autorizar apenas o computador confiável; `adb devices` deve mostrar o aparelho como `device`, sem publicar seu serial no relatório.
+
+Depois de preparar rede/configuração, com o telefone conectado:
+
+```powershell
+npm.cmd run android:build:local
+# Após instalar o build; se o Metro já estiver rodando, use o existente:
+npm.cmd run android:dev
+```
+
+O primeiro comando executa `expo run:android --device`, gera o projeto nativo ignorado e compila/instala de verdade. Requer downloads/toolchain; não foi executado aqui. O segundo só inicia Metro e pressupõe APK já instalado. Recompilar após mudar dependência nativa ou config; não apagar dados do app para atualizar. Debug tem ferramentas de inspeção de rede: não compartilhar capturas com sessão, senha ou códigos.
+
+`eas.json` não cria projeto/conta. Um futuro `eas build --platform android --profile development` só poderá ser usado após autorização para o serviço externo e revisão de `.easignore`, variáveis e assinatura. EAS `--local` também pode consultar conta/credenciais e não é alternativa oficialmente suportada em Windows nativo; `expo run:android` é o caminho local indicado aqui. [Limites EAS local](https://docs.expo.dev/build-reference/local-builds/), [.easignore](https://docs.expo.dev/build-reference/easignore/).
+
+## Procedimento LAN reproduzível — não executado no S25
+
+### 1. Conferir isolamento antes de iniciar
+
+PC e telefone na mesma rede **privada e confiável**, sem isolamento de clientes. Descobrir IPv4 do PC e do S25 novamente; `192.168.0.156` é somente o endereço observado nesta execução. Não escolher WSL/VPN por ser o primeiro IP. No PC:
+
+```powershell
+Get-NetIPConfiguration
+Get-NetConnectionProfile
+Get-NetFirewallProfile | Select-Object Name,Enabled
+npm.cmd run mobile:setup -- --mode android --ip 192.168.0.156
+```
+
+O script é diagnóstico e pode terminar com exit 1 até corrigir as divergências. `ready` significa coerência das configurações verificadas, sem comprovar perfil, firewall, conexão do S25 ou WebSocket. A inspeção inicial não libera a LAN.
+
+Se a rede atual realmente for sua rede confiável, o usuário pode mudar seu perfil para Privado pelas configurações do Windows. Não mudar uma rede pública para contornar o firewall. Revisar regras amplas existentes, inclusive as encontradas nesta auditoria; não basta acrescentar outra regra restrita enquanto a ampla continua aplicável.
+
+Uma opção manual de firewall, **após revisar o perfil e os escopos**, é bloquear os serviços de dados para a sub-rede e permitir somente as três portas de teste para o IPv4 exato do S25. Exemplo em PowerShell administrativo, substituindo os placeholders antes de executar:
+
+```powershell
+New-NetFirewallRule -DisplayName 'Matchmaking 6A proteger dados LAN' -Direction Inbound -Action Block -Protocol TCP -LocalPort 54322,54324 -Profile Private -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName 'Matchmaking 6A S25 APIs' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8081,8090,54321 -Profile Private -LocalAddress '<IP_PC>' -RemoteAddress '<IP_S25>'
+```
+
+**Essas regras não foram criadas.** Não excluir/restringir indiscriminadamente regras de outros projetos. Verificar em outro cliente incluído no escopo, ou no próprio S25, que 54322 e 54324 não aceitam conexão, incluindo IPv6 quando disponível. `Test-NetConnection <IP_PC> -Port 54322`/`54324` em outro Windows deve falhar; a consulta feita no próprio PC não prova isso. Confirmar que a regra de bloqueio foi efetiva no caminho Docker/WSL usado. Se não for possível provar, não prosseguir com LAN.
+
+Para rede não confiável, a [documentação Supabase](https://supabase.com/docs/guides/local-development) descreve rede Docker com `com.docker.network.bridge.host_binding_ipv4=127.0.0.1` e `supabase start --network-id <rede>`: restringe **todos** os serviços a loopback, inclusive Auth, e não oferece LAN direta. Não foi criada nessa etapa. Uma prova USB com encaminhamento de apenas 8081/8090/54321 por `adb reverse` é alternativa a planejar quando ADB estiver disponível; PostgreSQL/Mailpit nunca são encaminhados. Não há túnel público de Auth/API/banco. [Regras Windows](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules), [New-NetFirewallRule](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule).
+
+### 2. Preparar Auth e callbacks sem trocar o issuer
+
+Com serviços parados e volumes/chaves preservados, revisar **somente localmente** `supabase/config.toml`:
+
+- `auth.external_url = "http://<IP_PC>:54321/auth/v1"`: endereço navegável do e-mail no telefone.
+- Manter `auth.jwt_issuer = "http://127.0.0.1:54321/auth/v1"`: claim validada pelo backend local.
+- Acrescentar à `additional_redirect_urls` a URL **exata** `exp://<IP_PC>:8081/--/auth/callback` para Expo Go. Conservar os redirects web loopback e `matchmaking://auth/callback` para o build instalado. Confirmar a URL efetivamente retornada por `Linking.createURL` no destino; `exp+matchmaking` é launcher do dev-client, não callback Auth.
+- Não usar wildcard geral, mudar chaves/pepper ou desabilitar confirmação/PKCE. `site_url` loopback não substitui o callback explícito do telefone.
+
+Essas edições LAN não foram aplicadas nesta entrega. Depois da preparação do isolamento, `npm.cmd run auth:local` inicia a stack e aplica somente migrations locais já existentes. Se ela estiver rodando com configuração antiga, encerrar as provas e usar `npx.cmd supabase stop` padrão, depois `auth:local`, sem `--no-backup`, reset ou exclusão de volume.
+
+### 3. Iniciar API e Metro em terminais separados
+
+No terminal da API, após conferir o IPv4 atual:
+
+```powershell
+$env:MATCHMAKING_DEV_HOST = '192.168.0.156'
+$env:MATCHMAKING_INVITE_BASE_URL = 'http://192.168.0.156:8081'
+$env:CORS_ORIGINS = 'http://127.0.0.1:8081,http://localhost:8081,http://192.168.0.156:8081'
+npm.cmd run api:local
+```
+
+No terminal do Expo, mantendo a chave **pública** existente de `.env.local`, sem copiá-la para o relatório:
+
+```powershell
+$env:EXPO_PUBLIC_SUPABASE_URL = 'http://192.168.0.156:54321'
+$env:EXPO_PUBLIC_MATCHMAKING_API_URL = 'http://192.168.0.156:8090'
+npm.cmd run mobile:setup -- --mode android --ip 192.168.0.156
+npx.cmd expo start --go --lan --clear --port 8081
+```
+
+Para o aplicativo instalado, usar o diagnóstico com `--callback matchmaking://auth/callback` e **`npm.cmd run android:dev`**, em vez de iniciar outro Metro/Expo Go. Manter a porta 8081; se ocupada, parar apenas seu servidor ou revisar todas as URLs/allowlists para uma porta explícita, sem aceitar troca silenciosa.
+
+Variáveis de servidor ficam no terminal da API; o diagnóstico no terminal do Expo também pede bind/CORS/origem esperados. Para conferir o conjunto todo, definir as três variáveis públicas de servidor acima nesse processo de diagnóstico, sem colocá-las em `EXPO_PUBLIC_*` ou revelar credenciais. Cada terminal tem seu ambiente; o script não transmite variáveis de um terminal para outro.
+
+No computador, abrir o organizador em `http://127.0.0.1:8081`, usando o mesmo Metro. A origem loopback permite WebCrypto, ainda que suas APIs de teste apontem ao IP LAN. Abrir web em HTTP pelo IP do PC no telefone não comprova Auth: usar Expo Go/build nativo, ou preparar HTTPS confiável também nas APIs em etapa própria. Não desabilitar proteção do navegador.
+
+### 4. Verificar rede, Auth e WebSocket
+
+Antes de credenciais, confirmar as portas necessárias e que as proibidas estão bloqueadas a partir da rede do telefone. No PC, `Test-NetConnection <IP_PC> -Port 54321`/`8090`/`8081` apenas verifica o caminho local. O S25 precisa efetivamente abrir o app e consultar código; resposta HTTP isolada não comprova WebSocket. **Conectado** exige inscrição e GET reconciliado no aplicativo.
+
+Mailpit fica somente no PC, em `http://127.0.0.1:54324`. Cadastro/recuperação devem começar no próprio destino e o link individual deve voltar à mesma instalação/origem PKCE. Copiar o link ao telefone com cuidado, sem logs/prints/Git; não abrir primeiro no navegador do PC quando o verifier está no telefone. Não compartilhar verifier, token ou chave. Usar contas e torneios fictícios próprios.
+
+## Matriz de homologação — preencher no aparelho
+
+Todos os resultados S25 abaixo estão **não executados**. PC/React/bundles não os substituem.
+
+| Caso | Critério de aprovação no S25 | Resultado S25 |
+| --- | --- | --- |
+| Inicialização fria/quente | Abre sem travar; estado carregado e fontes legíveis | Não executado |
+| Local/offline | Cria 4/8/16 sem conta; envelope/rascunho preservados após reinício e Auth | Não executado |
+| Conta/perfil | Cadastro, confirmação, login, edição persistida e erro sanitizado | Não executado |
+| PKCE/recuperação | E-mail retorna à mesma instalação; senha nova aceita, antiga negada | Não executado |
+| Links | Abertura fria/quente, duplicado, expirado/usado e A→B não expõem convite anterior | Não executado |
+| Sessão/SecureStore | Fecha/reabre e restaura; refresh real; logout permanece após reinício | Não executado |
+| Convidado/A-B | Identidades isoladas; não assume ownership; nenhuma associação por apelido | Não executado |
+| Convite/código/QR | Prévia não consome vaga; aceite explícito único; câmera abre destino acessível | Não executado |
+| Jogador/espectador | Só leitura competitiva; espectador não ocupa vaga nem altera revisão | Não executado |
+| Multiplayer | Entrada, sorteio, placares, final/campeão e correção chegam sem Atualizar | Não executado |
+| Reconexão/AppState | Wi-Fi/background/foreground recuperam acesso e snapshot, sem replay de escrita | Não executado |
+| Remoção/revogação | Remoção encerra acesso; revogar convite não expulsa admitidos | Não executado |
+| Edição concorrente | Outra sessão altera revisão; texto preservado, nova revisão explícita/409 | Não executado |
+| Teclado/SafeArea | Samsung não encobre CTA; modal/QR e nav/gesto respeitam áreas do sistema | Não executado |
+| Voltar/rotação | Preserva rascunho; fecha modal; cancela animação e mantém estado correto | Não executado |
+| Acessibilidade | TalkBack lê rótulos/erros/status; fonte ampliada sem corte; movimento reduzido | Não executado |
+| Desempenho/ciclo | Sem listeners/canais duplicados, travamento ou celebração repetida após retomadas | Não executado |
+
+### Jornada PC A / S25 B
+
+1. Registrar versões do app/Expo Go ou APK, Android/One UI, rede e escala de fonte. Guardar evidência do envelope/rascunho local antes de Auth, sem sobrescrever dados existentes.
+2. A entra como organizador permanente e cria campeonato online de quatro vagas. B abre o Matchmaking no S25, com conta distinta ou convidado iniciado voluntariamente.
+3. A cria convite de jogador; B digita o código, confere a prévia e confirma apelido/entrada. Prévia e login não devem ocupar vaga.
+4. A vê automaticamente novo jogador, membership e vaga consumida, sem Atualizar. Nomes iguais não vinculam outra identidade. B não recebe gestão/placar.
+5. A completa as três vagas restantes por operações confirmadas e sorteia. Comparar no B ordem/IDs/confrontos com o snapshot persistido; não sortear novamente ao reconectar.
+6. A registra cada semifinal; B vê placares e avanço automaticamente. Concluir a final; B recebe campeão/ranking/estatísticas confirmados. Animação sozinha não confirma a gravação.
+7. A corrige final e depois muda vencedor de semifinal. Ambos convergem; final/campeão dependentes deixam de estar confirmados quando invalidados. Reconexão simples não repete celebração.
+8. Repetir com **outra identidade espectadora**, inclusive após sorteio: não ocupa vaga nem altera chave/revisão. Aceitar outro convite com membro já existente não promove/rebaixa seu papel.
+9. Desligar Wi-Fi de B, alterar em A e religar. Estado antigo deve ser sinalizado quando visível; retorno revalida sessão/acesso e busca a versão atual, sem aplicar comando offline.
+10. Repetir background/foreground e fechamento/reabertura, em intervalos curtos e suficientes para observar refresh real. Não forjar JWT ou mudar relógio do telefone para declarar refresh testado.
+11. Em duas sessões do **organizador**, deixar placar aberto, alterar noutra e tentar salvar o antigo. Deve exigir revisão explícita ou responder 409; nenhuma correção reaplicada automaticamente.
+12. Remover membership do espectador com tela aberta: dados protegidos saem e novas leituras falham. Repetir removendo durante offline: a cópia anterior só é retirada após aviso/revalidação, sem promessa de apagá-la à distância.
+13. Revogar convite ainda ativo e confirmar que nova admissão é recusada, sem expulsar quem já entrou. Testar cheio/iniciado, último uso e link usado/expirado sem registrar credenciais.
+14. Testar confirmação/recuperação por e-mail e QR com câmera, abertura fria/quente e troca A→B/links inválidos. Testar tanto o código no Expo Go quanto o scheme no build instalado; navegador de câmera pode continuar na web sem App Links.
+15. Testar logout, reinício e outra conta. Convidado anônimo não tem recuperação: use contas de teste permanentes para preservar acessos entre jornadas; não apague armazenamento de um usuário real.
+16. Conferir local/rascunho intactos, teclado Samsung, gestos, rotação, TalkBack, fonte ampliada e redução de movimento. Registrar problema com passos e mensagem sanitizada, sem afirmar 60 FPS sem medição.
+
+### Registro que o usuário pode devolver
+
+```text
+Data / commit / versão do APK ou Expo Go:
+Modelo / Android / One UI:
+Rede privada e portas verificadas (sem SSID/endereço público):
+Destino: Expo Go | development build:
+Casos da matriz: aprovado | falhou | não executado:
+Falha: passos -> esperado -> observado:
+Persistência local preservada: sim | não:
+Auth/deep links frios/quentes e refresh realmente executados:
+Multiplayer jogador/espectador e reconexão realmente executados:
+Evidência sanitizada / observações:
+```
+
+Não enviar senha, e-mail pessoal, serial do aparelho, JWT, link/código/QR ativo, DSN ou verifier. Se uma etapa não foi executada, manter essa classificação; abrir a Home não homologa Auth/Realtime/SecureStore.
+
+Ao terminar, parar somente API/Metro próprios, usar `supabase stop` padrão quando não precisar da stack e reverter as edições LAN/variáveis que você fez. Remover somente regras temporárias criadas por você depois de parar serviços, preservando o bloqueio necessário contra exposição. Não restaurar regra ampla insegura como suposta limpeza.
+
+## Segurança e preparação da 6B
+
+O [plano de staging](staging-plan.md) foi criado e revisado com fontes oficiais: projeto Supabase separado, API Node existente, HTTPS/WSS, SMTP, CAPTCHA, links verificados, runtime independente, credenciais, backups/época, pooler/TLS, observabilidade e custos qualitativos. Não há contratação, criação de conta/projeto, migrations remotas, domínio ou deploy. A 6B exige autorização dos recursos e limites de gasto.
+
+Revogação criptográfica imediata de access JWT continua não implementada. Proposta: janela curta explícita e verificação de sessão para operações sensíveis, cobrindo também Data API/Realtime antes de prometer logout global. Ownership anônimo continua negado pelo serviço/banco. Pepper/chaves locais preservados; retenção/rotação versionada, eliminação de journal/recibos e recuperação após restore continuam decisões operacionais pendentes.
+
+Auditoria após `expo-dev-client`: **22 moderados** no grafo completo e **20 com omit=dev**, zero altos/críticos. Duas origens reais são `glob`/`minimatch`, propagadas por fingerprint/Jest/cobertura; o plano lista versões, advisories e candidatos incompatíveis. Não foi aplicado downgrade/override forçado. Essa contagem não prova inclusão no Hermes nem exposição de uma API específica. A adição de SystemUI também manteve 22 alertas no npm install; a auditoria final completa será registrada no fechamento.
+
+## Validação — fechamento em andamento
+
+| Verificação | Evidência atual |
+| --- | --- |
+| TypeScript app/backend e ESLint | Aprovados |
+| Jest/RNTL | 208 testes / 32 suítes, incluindo 199 anteriores |
+| Node backend | 5 aprovados |
+| Tooling mobile | 9 aprovados, CLI sem mutação/segredos |
+| PostgreSQL real | 48 aprovados; migrations/asserts em banco descartável |
+| Auth real | 15 no runner aprovados |
+| Realtime real | 10 no runner aprovados, inclusive restart |
+| Playwright | 112 casos em execução com build fixo; resultado ainda não presumido |
+| Expo config/prebuild | Introspecção e prebuild Android isolado aprovados, sem APK/Gradle |
+| Hermes Android/iOS | Exportações aprovadas; repetição com SystemUI em fechamento |
+| Web/backend | Build dos runners aprovado; reexport web estável após E2E pendente |
+| Expo check | Online divergente; matriz instalada offline aprovada com aviso explícito |
+| Auditoria npm | 22 moderados / omit-dev 20; zero altos/críticos |
+
+As integrações usam PostgreSQL/Auth/Realtime reais, preservando concorrência/idempotência/RLS. Os testes novos de UI isolam APIs nativas para exercer lógica React e não alegam equivalência a aparelho. Não foram removidos testes para obter aprovação. Traces/screenshots sensíveis permanecem desligados nos arquivos de integração. O build web da suíte não será substituído durante sua execução.
+
+## Arquivos, checkpoints e continuidade
+
+Configuração/dependências: `app.json`, `package.json`/lock, `eas.json`, `.gitignore`, `.easignore`. Tooling: `scripts/mobile-setup.mjs` e testes. Correções: `InviteQr.tsx`, `InviteScreen.tsx`, duas novas suítes RNTL. Documentação: este relatório, `staging-plan.md` e README. Motor, domínio de torneios, Zustand/envelope, tema e logo não mudaram.
+
+| Commit | Checkpoint |
+| --- | --- |
+| `6f50f57` | Development build Android, Expo Go preservado e auditoria inicial |
+| `901cd25` | Diagnóstico somente leitura web/LAN/staging e nove testes |
+| `5b5f23d` | Links nativos/web, respostas tardias e movimento do QR |
+| `7047def` | Tema Android light e prebuild nativo isolado |
+
+Stage seletivo, autor histórico somente por comando, sem alterar configuração Git. Nenhum reset/amend/clean/push/deploy, segredo, env real, binário ou artefato no Git. Próximo checkpoint: plano de staging e procedimentos; depois finalizar matriz E2E, inspeções, parar somente a stack deste projeto com backup e registrar o estado final.

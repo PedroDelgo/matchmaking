@@ -36,6 +36,14 @@ Interface Ethernet encontrada em **192.168.0.156**, gateway **192.168.0.1**. End
 
 Portas necessárias: Expo/Metro 8081, API 8090, Supabase Auth/Data API/WebSocket 54321. PostgreSQL 54322 e Mailpit 54324 permanecem fora do acesso do telefone. HTTP LAN web não garante WebCrypto; o caminho nativo de desenvolvimento é distinto de uma futura origem HTTPS de staging.
 
+## Checkpoint B — inspeção sem mutação
+
+`npm.cmd run mobile:setup -- --mode web` inspeciona loopback; Android exige `--mode android --ip <IPv4 atribuído>`, com callback Expo Go exato ou `--callback matchmaking://auth/callback` para development build. O plano gerado distingue `--go` de `--dev-client`. Staging exige três origens DNS HTTPS explícitas e não gera comandos de provisionamento.
+
+O script lê configuração/env em memória, omite chaves e valores de erro, recusa segredo em configuração pública, IP inválido/não atribuído, URLs inseguras e CORS amplo. Compara endereço navegável dos e-mails com `external_url`, preserva issuer loopback da API e verifica callback exato. Não escreve arquivo, altera credencial, inicia serviço, consulta projeto remoto ou modifica firewall. Coerência de configuração não comprova que serviço, rota, TLS ou WebSocket estão funcionando.
+
+**Nove testes Node** passaram, incluindo CLI sem mutação e ausência de segredos no output. Inspeção real recusou prontidão Android pois o ambiente permanece loopback, sem callback Expo Go LAN e sem bind/CORS/origem de convite LAN. Isso é o comportamento esperado antes da preparação manual. Na inspeção web, a variável de URL da API não estava no arquivo público existente; o script pede defini-la no processo, conforme o procedimento anterior, sem sobrescrever `.env.local`.
+
 ## Próximos checkpoints
 
-Em andamento: script somente leitura para web/Android/staging, revisão de links nativos quentes e redução de movimento do QR, roteiro com critérios de aprovação e plano operacional. Depois: testes finais, navegador completo, exportações, limpeza de fixtures e commits seletivos. Esses itens ainda não são declarados concluídos neste checkpoint.
+Em andamento: revisão de links nativos quentes e redução de movimento do QR, roteiro com critérios de aprovação e plano operacional. Depois: testes finais, navegador completo, exportações, limpeza de fixtures e commits seletivos. Esses itens ainda não são declarados concluídos neste checkpoint.

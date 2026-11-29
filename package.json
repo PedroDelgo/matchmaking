@@ -10,6 +10,8 @@
     "web": "expo start --web",
     "android:dev": "expo start --dev-client --lan --clear",
     "android:build:local": "expo run:android --device",
+    "mobile:setup": "node scripts/mobile-setup.mjs",
+    "mobile:test": "node --test scripts/mobile-setup.test.mjs",
     "build:web": "expo export --platform web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

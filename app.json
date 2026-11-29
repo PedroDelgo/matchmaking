@@ -11,6 +11,7 @@
       "expo-font",
       "expo-status-bar",
       "expo-secure-store",
+      "expo-system-ui",
       ["expo-dev-client", { "launchMode": "most-recent" }]
     ],
     "web": {

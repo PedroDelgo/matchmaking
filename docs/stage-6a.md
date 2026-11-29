@@ -20,6 +20,10 @@ Base reexecutada: TypeScript app/backend e ESLint aprovados, **199 Jest/30 suít
 
 `expo config --type introspect --json` executado com sucesso, sem JDK/SDK ou build externo. O manifesto resolvido contém `matchmaking` e `exp+matchmaking`, MainActivity `singleTask`, `adjustResize` e regras `secure_store_backup_rules`/`secure_store_data_extraction_rules`. Isso valida configuração/plugins, não compilação Gradle ou comportamento Android. Backup geral segue a configuração existente; excluir tokens SecureStore não define a política de backup de torneios/journal.
 
+Depois foi executado `expo prebuild --platform android --no-install` em **duas cópias isoladas em `.artifacts/stage6a/`**, sem criar `android/` no projeto principal. O primeiro revelou o aviso real de que `userInterfaceStyle: light` não seria aplicado sem `expo-system-ui`. Acrescentados módulo/plugin **`expo-system-ui ~58.0.7`**, compatíveis com o SDK instalado; o segundo prebuild passou sem esse aviso e gerou `expo_system_ui_user_interface_style=light`. Nenhuma versão de Expo/React Native mudou. A [documentação SystemUI](https://docs.expo.dev/versions/v58.0.0/sdk/system-ui/) confirma essa dependência.
+
+Verificados no projeto gerado: `singleTask`, orientação livre, `adjustResize`, os dois schemes e exclusões SecureStore. O manifesto **Debug** permite cleartext para desenvolvimento LAN; o manifesto principal não ganhou permissão global de HTTP. Merge/compilação Release e rede no aparelho não foram executados; staging deverá exigir HTTPS. Hermes/New Architecture/edge-to-edge permanecem os padrões gerados do SDK. Artefatos gerados são ignorados e não são binários ou fontes nativas entregues no Git.
+
 ADB, emulator, java/javac não encontrados no PATH; ADB também ausente no caminho padrão `%LOCALAPPDATA%\Android\Sdk`. Nenhum SDK/JDK grande foi instalado. Expo Go continua o caminho básico; scheme próprio, cold/warm links e persistência nativa exigem development build/aparelho.
 
 Referências oficiais consultadas: [development builds](https://docs.expo.dev/develop/development-builds/introduction/), [DevClient SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/dev-client/), [compilação local](https://docs.expo.dev/guides/local-app-development/) e [deep links](https://docs.expo.dev/linking/into-your-app/).
@@ -35,6 +39,8 @@ Auditoria npm inicial: 22 moderados, zero altos/críticos. O [plano de staging](
 Interface Ethernet encontrada em **192.168.0.156**, gateway **192.168.0.1**. Endereço pode mudar. A interface WSL tem outro IPv4 privado e não é assumida como rota do telefone. **O perfil Ethernet atual é Público**, conforme consulta somente leitura. Não houve alteração de perfil/regras/firewall. Antes de testar LAN, o usuário deve confirmar que está em rede confiável e ajustar o perfil para Privado se apropriado; não criar exceção ampla em rede Pública.
 
 Portas necessárias: Expo/Metro 8081, API 8090, Supabase Auth/Data API/WebSocket 54321. PostgreSQL 54322 e Mailpit 54324 permanecem fora do acesso do telefone. HTTP LAN web não garante WebCrypto; o caminho nativo de desenvolvimento é distinto de uma futura origem HTTPS de staging.
+
+A consulta encontrou regras **Allow** existentes para Node/Docker no perfil Público e bindings Docker `0.0.0.0`/`::` para 54321, 54322 e 54324. Portanto **não se comprovou isolamento de banco/Mailpit na LAN**; a simples ausência de uma regra nova não garante bloqueio. Não alteramos essas regras. A stack deste projeto será parada com backup padrão ao terminar as provas, preservando volumes; o roteiro abaixo exige isolamento/verificação antes de reiniciá-la para o S25.
 
 ## Checkpoint B — inspeção sem mutação
 

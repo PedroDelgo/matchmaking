@@ -12,6 +12,7 @@
       "expo-status-bar",
       "expo-secure-store",
       "expo-system-ui",
+      "./plugins/withAndroidCmake.cjs",
       ["expo-dev-client", { "launchMode": "most-recent" }]
     ],
     "web": {

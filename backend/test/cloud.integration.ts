@@ -73,6 +73,136 @@ const command = (
   payload,
 });
 
+test("participant checkpoint preserves identities, compacts positions and replays without duplicates", async () => {
+  const a = await actor();
+  let r = await cloud.operate(a, create());
+  r = await execute(
+    a,
+    command(r, "checkpoint_participants", {
+      additions: ["Ana", "Bia", "Caio", "Davi"],
+      removals: [],
+      start: false,
+    }),
+  );
+  const original = r.tournament.participants;
+  const member = await actor();
+  await admin.query(
+    "insert into public.tournament_members(tournament_id,user_id,role,participant_id) values($1,$2,'participant',$3)",
+    [r.tournamentId, member.userId, original[0].id],
+  );
+  const op = command(r, "checkpoint_participants", {
+    additions: ["Eva", "Fábio"],
+    removals: [original[0].id, original[2].id],
+    start: false,
+  });
+  const saved = await execute(a, op);
+  assert.deepEqual(saved.tournament.participants.slice(0, 2), [
+    original[1],
+    original[3],
+  ]);
+  assert.deepEqual(
+    saved.tournament.participants.map((p) => p.displayName),
+    ["Bia", "Davi", "Eva", "Fábio"],
+  );
+  assert.deepEqual(await execute(a, op), saved);
+  assert.deepEqual(
+    (await cloud.detail(a, r.tournamentId)).tournament,
+    saved.tournament,
+  );
+  const {
+    rows: [access],
+  } = await admin.query(
+    "select role,participant_id from public.tournament_members where tournament_id=$1 and user_id=$2",
+    [r.tournamentId, member.userId],
+  );
+  assert.deepEqual(access, { role: "viewer", participant_id: null });
+  await assert.rejects(
+    execute(a, {
+      ...op,
+      payload: {
+        additions: ["Outro"],
+        removals: [original[0].id, original[2].id],
+        start: false,
+      },
+    }),
+    code("IDEMPOTENCY_KEY_REUSED"),
+  );
+  await assert.rejects(
+    execute(
+      member,
+      command(saved, "checkpoint_participants", {
+        additions: [],
+        removals: [original[1].id],
+        start: false,
+      }),
+    ),
+    code("FORBIDDEN"),
+  );
+});
+
+test("checkpoint and draw commit as one revision for 4/8/16; failures roll back roster and bracket", async () => {
+  const a = await actor();
+  for (const capacity of [4, 8, 16] as const) {
+    const r = await cloud.operate(a, create(capacity));
+    const op = command(r, "checkpoint_participants", {
+      additions: Array.from({ length: capacity }, (_, i) => `Pessoa ${i}`),
+      removals: [],
+      start: true,
+    });
+    const faulty = createCommandService(pool, {
+      afterSave: () => {
+        throw new Error("checkpoint fault");
+      },
+    });
+    await assert.rejects(faulty(a, op), /checkpoint fault/);
+    const unchanged = await cloud.detail(a, r.tournamentId);
+    assert.equal(unchanged.revision, r.revision);
+    assert.equal(unchanged.tournament.participants.length, 0);
+    assert.equal(unchanged.tournament.matches.length, 0);
+    const saved = await execute(a, op);
+    assert.equal(saved.revision, r.revision + 1);
+    assert.equal(saved.syncSequence, (r.syncSequence ?? 0) + 1);
+    assert.equal(saved.tournament.matches.length, capacity - 1);
+    assert.equal(saved.tournament.status, "active");
+    assert.deepEqual(await execute(a, op), saved);
+  }
+});
+
+test("checkpoint rejects malformed deltas, invalid removal, capacity and stale concurrent roster", async () => {
+  const a = await actor();
+  const r = await cloud.operate(a, create());
+  const delta = { additions: ["Ana"], removals: [], start: false };
+  for (const payload of [
+    { ...delta, removals: ["foreign-id"] },
+    { ...delta, removals: ["x", "x"] },
+    { ...delta, additions: ["Ana", "Bia", "C", "D", "E"] },
+    { ...delta, additions: [""] },
+    { ...delta, role: "organizer" },
+    { ...delta, additions: [], start: false },
+    { ...delta, start: true },
+  ])
+    await assert.rejects(
+      execute(a, command(r, "checkpoint_participants", payload)),
+    );
+  assert.equal((await cloud.detail(a, r.tournamentId)).revision, r.revision);
+  const outcomes = await Promise.allSettled([
+    execute(a, command(r, "checkpoint_participants", delta)),
+    execute(
+      a,
+      command(r, "add_participant", { displayName: "Outro organizador" }),
+    ),
+  ]);
+  assert.equal(outcomes.filter((o) => o.status === "fulfilled").length, 1);
+  const rejected = outcomes.find(
+    (o) => o.status === "rejected",
+  ) as PromiseRejectedResult;
+  assert.ok(code("REVISION_CONFLICT")(rejected.reason));
+  assert.equal(
+    (await cloud.detail(a, r.tournamentId)).tournament.participants.length,
+    1,
+  );
+});
+
 test("creation is atomic, strict, actor owned, concurrent and idempotent across later revisions", async () => {
   const a = await actor(),
     op = create();

@@ -94,7 +94,18 @@ export function createCommandService(
             `p-${randomUUID()}`;
         } else if (command.type === "remove_participant")
           next = removeParticipant(current, command.payload.participantId);
-        else if (command.type === "draw_bracket")
+        else if (command.type === "checkpoint_participants") {
+          if (current.status !== "draft") throw new Error("TOURNAMENT_STARTED");
+          next = current;
+          for (const participantId of command.payload.removals)
+            next = removeParticipant(next, participantId);
+          for (const displayName of command.payload.additions) {
+            next = addParticipant(next, displayName);
+            next.participants[next.participants.length - 1].id =
+              `p-${randomUUID()}`;
+          }
+          if (command.payload.start) next = startTournament(next);
+        } else if (command.type === "draw_bracket")
           next = startTournament(current);
         else {
           if (!before) throw new CommandError(422, "MATCH_NOT_FOUND");
@@ -126,16 +137,26 @@ export function createCommandService(
       }
       if (
         command.type === "add_participant" ||
-        command.type === "remove_participant"
+        command.type === "remove_participant" ||
+        command.type === "checkpoint_participants"
       ) {
-        if (command.type === "remove_participant")
+        const removals =
+          command.type === "remove_participant"
+            ? [command.payload.participantId]
+            : command.type === "checkpoint_participants"
+              ? command.payload.removals
+              : [];
+        for (const participantId of removals)
           await client.query(
             "update public.tournament_members set role='viewer',participant_id=null where tournament_id=$1 and participant_id=$2",
-            [command.tournamentId, command.payload.participantId],
+            [command.tournamentId, participantId],
           );
         await saveParticipants(client, command.tournamentId, current, next);
       }
-      if (command.type === "draw_bracket")
+      if (
+        command.type === "draw_bracket" ||
+        (command.type === "checkpoint_participants" && command.payload.start)
+      )
         await insertBracket(client, command.tournamentId, next);
       await saveResult(client, command.tournamentId, next, revision);
       await hooks.afterSave?.();

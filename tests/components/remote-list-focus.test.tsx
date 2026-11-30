@@ -78,41 +78,49 @@ const screens = [
 ] as const;
 
 test.each(screens)(
-  "%s atualiza o resumo ao retornar do detalhe confirmado, sem assinatura própria",
+  "%s aproveita detalhe confirmado e reconcilia a lista ao retornar, sem assinatura própria",
   async (_name, Screen) => {
     let completed = false;
-    const request = jest.fn(async (url: unknown) => ({
-      ok: true,
-      json: async () =>
-        String(url).includes("?")
-          ? {
-              items: [
-                {
+    const request = jest.fn(
+      async (url: unknown) =>
+        ({
+          ok: true,
+          json: async () =>
+            String(url).includes("?")
+              ? {
+                  items: [
+                    {
+                      tournamentId: id,
+                      name: "Copa remota",
+                      modality: "Futebol",
+                      capacity: 4,
+                      status: completed ? "completed" : "draft",
+                      revision: completed ? 4 : 1,
+                      participantCount: 4,
+                      completedMatches: completed ? 3 : 0,
+                      totalMatches: 3,
+                      champion: completed ? "Ana" : undefined,
+                      createdAt: "2026-11-26T10:00:00Z",
+                      updatedAt: completed
+                        ? "2026-11-26T11:00:00Z"
+                        : "2026-11-26T10:00:00Z",
+                    },
+                  ],
+                  nextCursor: null,
+                }
+              : {
                   tournamentId: id,
-                  name: "Copa remota",
-                  modality: "Futebol",
-                  capacity: 4,
-                  status: completed ? "completed" : "draft",
-                  revision: completed ? 4 : 1,
-                  participantCount: 4,
-                  completedMatches: completed ? 3 : 0,
-                  totalMatches: 3,
-                  champion: completed ? "Ana" : undefined,
-                  createdAt: "2026-11-26T10:00:00Z",
-                  updatedAt: completed
-                    ? "2026-11-26T11:00:00Z"
-                    : "2026-11-26T10:00:00Z",
+                  revision: 4,
+                  syncSequence: 9,
+                  tournament: {
+                    ...tournamentFixture("completed"),
+                    name: "Copa remota",
+                    modality: "Futebol",
+                  },
+                  updatedAt: "2026-11-26T11:00:00Z",
                 },
-              ],
-              nextCursor: null,
-            }
-          : {
-              tournamentId: id,
-              revision: 4,
-              syncSequence: 9,
-              tournament: tournamentFixture("completed"),
-            },
-    } as Response));
+        }) as Response,
+    );
     const client = new RemoteTournaments(
       "http://127.0.0.1:8090",
       user,
@@ -122,18 +130,21 @@ test.each(screens)(
     const retain = jest.spyOn(client, "retainTournament");
     await client.list();
     const ui = await render(<Harness client={client} Screen={Screen} />);
-    const card = () => within(ui.getByRole("button", { name: "Abrir Copa remota" }));
+    const card = () =>
+      within(ui.getByRole("button", { name: "Abrir Copa remota" }));
     expect(card().getByText("Em preparação")).toBeTruthy();
     completed = true;
     await act(async () => {
       await client.detail(id, true);
     });
     expect(client.getSnapshot().details[id].data?.revision).toBe(4);
-    expect(card().getByText("Em preparação")).toBeTruthy();
+    expect(card().getByText("Concluído")).toBeTruthy();
     await focus();
     await waitFor(() => expect(card().getByText("Concluído")).toBeTruthy());
     expect(ui.getByText("Campeão: Ana")).toBeTruthy();
-    expect(client.getSnapshot().items[0].updatedAt).toBe("2026-11-26T11:00:00Z");
+    expect(client.getSnapshot().items[0].updatedAt).toBe(
+      "2026-11-26T11:00:00Z",
+    );
     expect(request).toHaveBeenCalledTimes(3); // initial list, detail and focused list.
     await ui.rerender(<Harness client={client} Screen={Screen} />);
     expect(request).toHaveBeenCalledTimes(3);

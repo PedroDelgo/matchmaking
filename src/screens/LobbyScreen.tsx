@@ -31,6 +31,7 @@ import { RemoteTournamentNotice } from "../components/RemoteTournamentNotice";
 import { ImportTournament } from "../components/ImportTournament";
 import { useAuth } from "../features/auth/AuthProvider";
 import { InviteManager } from "../components/InviteManager";
+import { useParticipantDraft } from "../features/tournaments/useParticipantDraft";
 
 export function LobbyScreen() {
   const { id, created } = useLocalSearchParams<{
@@ -38,8 +39,11 @@ export function LobbyScreen() {
     created?: string;
   }>();
   const source = useTournament(),
-    t = source.tournament,
     auth = useAuth();
+  const roster = useParticipantDraft(source);
+  const t = source.tournament
+    ? { ...source.tournament, participants: roster.participants }
+    : undefined;
   const localProfile = useAppStore((s) => s.profile),
     profile = source.cloud
       ? { id: "", nickname: auth.profile?.nickname ?? "Sua conta" }
@@ -62,7 +66,7 @@ export function LobbyScreen() {
         drawingRef.current = false;
         setDrawing(false);
       },
-      [],
+      [setDrawing],
     ),
   );
   const finishDrawing = useCallback(() => {
@@ -70,7 +74,7 @@ export function LobbyScreen() {
     drawingRef.current = false;
     setDrawing(false);
     router.replace(`/tournament/${id}/bracket${suffix}`);
-  }, [id, suffix]);
+  }, [id, suffix, setDrawing]);
   if (!t)
     return (
       <Shell>
@@ -94,7 +98,7 @@ export function LobbyScreen() {
     if (operationRef.current) return;
     operationRef.current = true;
     try {
-      await source.add(n, profileId);
+      await roster.add(n, profileId);
       setName("");
       setError("");
     } catch (e) {
@@ -112,7 +116,8 @@ export function LobbyScreen() {
     if (drawingRef.current || current?.status !== "draft") return;
     drawingRef.current = true;
     try {
-      await source.start();
+      await roster.confirm(true);
+      if (!drawingRef.current) return;
       if (ready && reduced) finishDrawing();
       else setDrawing(true);
     } catch (e) {
@@ -174,14 +179,15 @@ export function LobbyScreen() {
             >
               <Text variant="title">A galera da disputa</Text>
               <Text variant="label" accessibilityLiveRegion="polite">
-                {t.participants.length}/{t.capacity} confirmados
+                {t.participants.length}/{t.capacity}{" "}
+                {roster.dirty ? "no rascunho" : "confirmados"}
               </Text>
             </View>
             <Progress
               value={t.participants.length / t.capacity}
-              label={`${t.participants.length} de ${t.capacity} participantes confirmados`}
+              label={`${t.participants.length} de ${t.capacity} participantes ${roster.dirty ? "no rascunho" : "confirmados"}`}
             />
-            {full && t.status === "draft" && (
+            {full && !roster.dirty && t.status === "draft" && (
               <Animated.View
                 entering={
                   reduced
@@ -233,13 +239,17 @@ export function LobbyScreen() {
                       setError("");
                     }}
                     onSubmitEditing={() => add(name)}
-                    editable={!full && !source.busy}
+                    editable={
+                      !full && !source.busy && !source.pending && !roster.stale
+                    }
                     containerStyle={{ flex: 1 }}
                   />
                   <Button
                     label="Adicionar"
                     icon="add"
-                    disabled={full || source.busy}
+                    disabled={
+                      full || source.busy || source.pending || roster.stale
+                    }
                     onPress={() => add(name)}
                   />
                 </View>
@@ -338,6 +348,7 @@ export function LobbyScreen() {
                         variant="ghost"
                         accessibilityLabel={`Remover ${p.displayName}, jogador ${i + 1}`}
                         onPress={() => setRemoveId(p.id)}
+                        disabled={source.busy || source.pending || roster.stale}
                         style={{ paddingHorizontal: 6 }}
                       />
                     )}
@@ -345,6 +356,51 @@ export function LobbyScreen() {
                 );
               })}
             </View>
+            {source.cloud && roster.dirty && (
+              <View style={{ gap: 12 }}>
+                <Text accessibilityLiveRegion="polite" variant="caption">
+                  Rascunho neste aparelho. Confirme os participantes antes de
+                  sair ou confirme ao sortear.
+                </Text>
+                {roster.stale && (
+                  <Notice message="O campeonato mudou enquanto você editava. Seu rascunho foi preservado; confira a lista confirmada antes de continuar." />
+                )}
+                <Button
+                  label="Confirmar participantes"
+                  disabled={
+                    source.busy ||
+                    source.pending ||
+                    roster.stale ||
+                    t.status !== "draft"
+                  }
+                  onPress={async () => {
+                    if (operationRef.current) return;
+                    operationRef.current = true;
+                    try {
+                      await roster.confirm();
+                      setError("");
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      operationRef.current = false;
+                    }
+                  }}
+                />
+                <Button
+                  label={
+                    roster.stale
+                      ? "Revisar lista atualizada"
+                      : "Descartar rascunho"
+                  }
+                  variant="ghost"
+                  disabled={source.busy || source.pending}
+                  onPress={() => {
+                    roster.reset();
+                    setError("");
+                  }}
+                />
+              </View>
+            )}
           </Panel>
           {t.status === "draft" && !source.cloud && (
             <Panel style={{ gap: 12 }}>
@@ -394,6 +450,8 @@ export function LobbyScreen() {
               icon="shuffle"
               disabled={
                 source.busy ||
+                source.pending ||
+                roster.stale ||
                 (t.status === "draft" && (!full || !source.canManage))
               }
               onPress={() =>
@@ -447,7 +505,7 @@ export function LobbyScreen() {
           if (operationRef.current) return;
           operationRef.current = true;
           try {
-            if (removeId) await source.remove(removeId);
+            if (removeId) await roster.remove(removeId);
             setRemoveId(null);
             setError("");
           } catch (e) {

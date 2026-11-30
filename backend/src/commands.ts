@@ -28,8 +28,14 @@ export type ResultCommand = Base<
   "record_result" | "correct_result",
   ScorePayload
 >;
+export type ParticipantCheckpoint = {
+  additions: string[];
+  removals: string[];
+  start: boolean;
+};
 export type TournamentCommand =
   | ResultCommand
+  | Base<"checkpoint_participants", ParticipantCheckpoint>
   | Base<"add_participant", { displayName: string }>
   | Base<"remove_participant", { participantId: string }>
   | Base<"draw_bracket", Record<string, never>>;
@@ -79,6 +85,29 @@ export function parseCommand(value: unknown): TournamentCommand {
     tournamentId: c.tournamentId.toLowerCase(),
     expectedRevision: Number(c.expectedRevision),
   };
+  if (c.type === "checkpoint_participants") {
+    exact(p, ["additions", "removals", "start"]);
+    if (
+      !Array.isArray(p.additions) ||
+      !Array.isArray(p.removals) ||
+      p.additions.length > 16 ||
+      p.removals.length > 16 ||
+      typeof p.start !== "boolean" ||
+      (!p.start && p.additions.length + p.removals.length === 0) ||
+      !p.removals.every(id) ||
+      new Set(p.removals).size !== p.removals.length
+    )
+      throw new CommandError(400, "INVALID_PARTICIPANT_CHECKPOINT");
+    return {
+      ...base,
+      type: c.type,
+      payload: {
+        additions: p.additions.map(parseName),
+        removals: p.removals as string[],
+        start: p.start,
+      },
+    };
+  }
   if (c.type === "add_participant") {
     exact(p, ["displayName"]);
     return {

@@ -91,6 +91,17 @@ test("existing safe stack is reused and all three effective host bindings are pr
   assert(!fixture.calls.some(([, operation]) => operation === "create"));
 });
 
+test("Desktop dual-stack localhost stays isolated and still requires IPv4 for every configured port", () => {
+  const containers = services();
+  for (const container of containers)
+    for (const bindings of Object.values(container.NetworkSettings.Ports))
+      bindings.push({ HostIp: "::1", HostPort: bindings[0].HostPort });
+  const fixture = fakeDocker({ containers });
+  assert.equal(assertLoopbackBindings(fixture).publishedServices, 3);
+  containers[0].NetworkSettings.Ports["5432/tcp"].shift();
+  assert.throws(() => assertLoopbackBindings(fixture), /lacks a verified effective/);
+});
+
 test("wrong network owner, driver, IPv6, bind and routed gateway are refused without mutation", () => {
   const mutations = [
     (network) => { network.Driver = "overlay"; },
@@ -138,7 +149,7 @@ test("explicit wildcard, LAN and IPv6 configured ports are rejected even with sa
 });
 
 test("effective wildcard and IPv6 listeners are rejected, including an extra listener beside loopback", () => {
-  for (const HostIp of ["0.0.0.0", "::", "::1", "192.168.0.2", ""]) {
+  for (const HostIp of ["0.0.0.0", "::", "fe80::1", "2001:db8::1", "192.168.0.2", ""]) {
     const containers = services();
     containers[0].NetworkSettings.Ports["5432/tcp"].push({ HostIp, HostPort: "54322" });
     assert.throws(() => assertLoopbackBindings(fakeDocker({ containers })), /published project port/);
@@ -245,6 +256,17 @@ test("runtime probe proves an effective loopback binding without running a servi
   assert(!run.some((argument) => ["--env", "--volume", "-v", "--privileged"].includes(argument)));
   assert.equal(fixture.remainingProbe(), null);
   assert.equal(fixture.calls.filter(([, operation]) => operation === "rm").length, 1);
+});
+
+test("runtime probe accepts both localhost families but never IPv6-only or a network address", () => {
+  const fixture = probeDocker({ addresses: ["127.0.0.1", "::1"] });
+  assert.equal(verifyLoopbackPublishing(fixture).verified, true);
+  assert.equal(fixture.remainingProbe(), null);
+  for (const addresses of [["::1"], ["127.0.0.1", "fe80::1"], ["127.0.0.1", "2001:db8::1"]]) {
+    const invalid = probeDocker({ addresses });
+    assert.throws(() => verifyLoopbackPublishing(invalid));
+    assert.equal(invalid.remainingProbe(), null);
+  }
 });
 
 test("a configured loopback network that publishes wildcard or IPv6 fails before real startup and removes only its probe", () => {

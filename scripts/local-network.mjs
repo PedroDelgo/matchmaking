@@ -15,6 +15,7 @@ const requiredPorts = new Map([
   ["supabase_kong_matchmaking", "54321"],
   ["supabase_inbucket_matchmaking", "54324"],
 ]);
+const isLoopbackBinding = (address) => address === "127.0.0.1" || address === "::1";
 
 // Docker metadata may contain environment secrets. Capture it, never print it or
 // attach it to an error. Commands have argument arrays and never invoke a shell.
@@ -133,9 +134,9 @@ function validateContainers(containers, network, requireServices) {
       if (!Array.isArray(bindings))
         throw new Error("Invalid effective port binding; refusing local services.");
       for (const binding of bindings) {
-        if (binding.HostIp !== "127.0.0.1" || !/^\d+$/.test(binding.HostPort ?? ""))
-          throw new Error("A published project port is reachable beyond IPv4 loopback.");
-        if (running && requiredPorts.get(name) === binding.HostPort) observed.add(name);
+        if (!isLoopbackBinding(binding.HostIp) || !/^\d+$/.test(binding.HostPort ?? ""))
+          throw new Error("A published project port is reachable beyond localhost.");
+        if (running && binding.HostIp === "127.0.0.1" && requiredPorts.get(name) === binding.HostPort) observed.add(name);
       }
     }
   }
@@ -199,7 +200,9 @@ export async function withLocalStartupCleanup(start, stop) {
 }
 
 // Prove the Docker runtime honors this network's default before publishing any
-// real service. The existing local Postgres image runs only sleep: no database,
+// real service. Desktop's localhost default can add ::1 beside 127.0.0.1;
+// both are local-only, but IPv4 must remain present for the app's fixed URLs.
+// The existing local Postgres image runs only sleep: no database,
 // credentials, volumes, image pull or listening socket. Docker Desktop behavior
 // can differ from the configured bridge option, so metadata alone is insufficient.
 export function verifyLoopbackPublishing({
@@ -226,7 +229,8 @@ export function verifyLoopbackPublishing({
     if (probe.length !== 1 || container?.Name !== `/${name}` ||
       container?.Config?.Labels?.["com.matchmaking.local.probe"] !== token ||
       container?.State?.Running !== true || !Array.isArray(bindings) || !bindings.length ||
-      bindings.some((binding) => binding.HostIp !== "127.0.0.1" || !/^\d+$/.test(binding.HostPort ?? "")))
+      !bindings.some((binding) => binding.HostIp === "127.0.0.1") ||
+      bindings.some((binding) => !isLoopbackBinding(binding.HostIp) || !/^\d+$/.test(binding.HostPort ?? "")))
       throw new Error("Docker runtime did not honor IPv4 loopback publishing; local services remain blocked.");
     verified = true;
   } finally {

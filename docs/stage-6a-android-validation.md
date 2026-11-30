@@ -1,5 +1,54 @@
 # Etapas 6A.1/6A.2 — ambiente local e validação Android
 
+## Carregamento e reload USB — retomada de 30/11/2026
+
+**Resultado:** o S25 chegou à Home em três aberturas a frio e dois reloads pelo Metro, com navegação Início → Torneios → Perfil → Início aprovada. A sessão permaneceu com ADB autorizado e os três reverses presentes entre 13:52 e 13:57 (America/Sao_Paulo). Não foi necessária nova alteração de runtime ou APK; `metro.config.js`/`fbce7ac` foram preservados.
+
+**Causa observada:** perda do transporte USB/ADB, acompanhada da remoção dos encaminhamentos. Na entrada, Git limpo em `fbce7ac`, Supabase ativo/health 200, Metro e API ausentes, um S25 autorizado sem reverses. Depois o dispositivo desapareceu do ADB e também do PnP Windows (incluindo interfaces Samsung), enquanto o servidor ADB manteve o mesmo PID. A primeira tentativa gerou bundle e mensagens JS, mas perdeu a conexão; essa tentativa não comprovou Home/reload. O usuário informou reconexão em outra porta/cabo; após restaurar somente 8081/8090/54321, os testes abaixo passaram. Isso identifica a falha de transporte nesta retomada, sem isolar cabo, porta ou driver, nem explicar definitivamente toda ocorrência histórica.
+
+API/Metro ausentes foram iniciados nos endpoints existentes, somente em 127.0.0.1. Supabase não foi reiniciado. Não houve mudança de firewall, Docker, Auth, dependências, caches globais, dados do app ou configuração web/iOS. Não houve `gradlew clean`, prebuild, rebuild ou reinstalação. A variável ANDROID_HOME do usuário aponta para `%LOCALAPPDATA%\Android\Sdk`; a sessão antiga do terminal não a herdava, então o diagnóstico usou o caminho absoluto do ADB, sem reconfigurar o ambiente.
+
+**Prova das três etapas:** Metro registrou `Android Bundled`; no aparelho, `files/DevLauncherApp-BridgelessReactNativeDevBundle.js` teve mtime atualizado e 10.245.433 bytes; depois vieram `loadJSBundleFromMetro(): Creating BundleLoader`, `Running "main"` e Home visível. Os reloads foram enviados pelo WebSocket de comandos do próprio Metro (`/message`, protocolo 2), com peers presentes. Portanto não se inferiu sucesso apenas pela porcentagem ou conclusão do bundling.
+
+| Verificação desta retomada | Resultado |
+| --- | --- |
+| Tentativa anterior à reconexão física | Inconclusiva para Home; perda USB observada, sem nova evidência de falha Worklets |
+| Aberturas a frio 1/2/3 (incluindo fechar/reabrir) | Aprovadas: Loader/Main e Home em cada tentativa |
+| Reload 1/2 pelo Metro | Aprovados: novo download, Loader/Main e retorno à Home |
+| Torneios, Perfil e retorno ao Início | Aprovados por hierarquia UI e screenshots, sem criar dados |
+| USB/reverses durante os testes após reconexão | Aprovados na janela observada; sem restauração automática no meio das tentativas |
+| Logs dos processos testados | Zero erros Worklets/JS, exceções fatais, ANR ou erros de transporte coletados; Metro sem ERROR/FATAL |
+| TypeScript app e lint | Reexecutados e aprovados |
+| Suites completas web/backend e fluxos Auth/PKCE/multiplayer no S25 | Não reexecutados/não homologados nesta tarefa |
+
+Persistem avisos do SDK Auth sobre a opção `lock` deprecada; a tentativa inicial também registrou timeout de aquisição sem impedir a execução JS. Não alterada autenticação para eliminá-los. A janela curta não promete estabilidade prolongada ou em outro cabo/porta. Logs Metro/Logcat, metadados, screenshots e XMLs estão em `.artifacts/android-loading/`, ignorado e sem serial no relatório.
+
+**Estado ao encerrar a conferência, 13:57:** Home no S25; ADB `device`, três reverses presentes; uma única instância Metro em 127.0.0.1:8081, `/status` 200/`packager-status:running`; API em 127.0.0.1:8090, consulta sem JWT 401; Supabase em 127.0.0.1:54321 e `[::1]:54321`, Auth health 200. Os serviços foram mantidos ativos para continuar a homologação. Mudanças versionadas desta retomada são somente este registro e o estado resumido no README; nenhum patch de aplicativo foi necessário.
+
+### Repetir abertura e reload sem expor a LAN
+
+Com o S25 desbloqueado/conectado por cabo de dados estável, na raiz:
+
+```powershell
+$adbTool = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adbTool devices
+# Só continuar com exatamente um dispositivo autorizado (device).
+& $adbTool -d reverse tcp:8081 tcp:8081
+& $adbTool -d reverse tcp:8090 tcp:8090
+& $adbTool -d reverse tcp:54321 tcp:54321
+& $adbTool -d reverse --list
+```
+
+API e Supabase já estão ativos nesta sessão. Em uma sessão futura, iniciar a stack somente pelo `auth:local` protegido e a API pelo roteiro abaixo, caso estejam ausentes. Não iniciar outro Metro na 8081: usar o atual ou encerrar normalmente a instância anterior antes de executar:
+
+```powershell
+$env:EXPO_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:EXPO_PUBLIC_MATCHMAKING_API_URL = 'http://127.0.0.1:8090'
+npx.cmd expo start --dev-client --localhost --port 8081
+```
+
+Não foi necessário `--clear` neste diagnóstico. Abrir o development build e selecionar 127.0.0.1:8081; após a Home, pressionar `r` no terminal. Se ADB/reverses desaparecerem, interromper a interpretação do teste, reconectar fisicamente e repetir somente os três encaminhamentos. Acompanhar `adb -d get-state` e `adb -d reverse --list`; não encaminhar banco/Mailpit, imprimir o serial no relatório ou trocar para IP LAN.
+
 ## Worklets — inicialização no S25 em 30/11/2026
 
 O usuário instalou a development build e relatou `[Worklets] JavaScript context is not available yet`. O log do aplicativo no S25 Ultra (SM-S938B/API 37) confirmou `WorkletsModule.createHybrid` durante `initializeEagerTurboModules`. A ausência de arquivos Metro/Babel personalizados era normal: o preset Expo já inclui o plugin Worklets. Versões preservadas: Expo 58.1.0, RN 0.88.1, Reanimated 4.7.1 e Worklets 0.13.0; Metro 0.87.1, config Expo 58.0.24.

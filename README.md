@@ -53,7 +53,7 @@ npm.cmd run mobile:setup -- --mode usb
 
 O comando apenas inspeciona a configuração e pode recusar a prontidão até definir a URL pública da API na sessão; não inicia serviços nem consulta o aparelho. Para o primeiro teste no Galaxy S25 Ultra, siga a [validação Android 6A.1/6A.2](docs/stage-6a-android-validation.md): USB/ADB reverse de 8081/8090/54321, serviços e Metro em loopback. A 6A.2 comprovou bindings Docker em 127.0.0.1/`::1`. **LAN continua sem homologação**; PostgreSQL e Mailpit ficam fora do acesso do telefone.
 
-`android` conserva o destino Expo Go; `android:build:local` compila/instala o development build no telefone autorizado. A toolchain Windows foi instalada e o APK debug arm64 foi compilado e inspecionado na 6A.2; instalação e homologação física aguardam o S25. O plugin CMake conserva a correção de caminhos longos durante o prebuild. A [preparação 6A](docs/stage-6a.md) permanece como registro histórico.
+`android` conserva o destino Expo Go; `android:build:local` compila/instala o development build no telefone autorizado. A toolchain Windows foi instalada e o APK debug arm64 foi compilado e inspecionado na 6A.2. Na retomada física de 30/11, três aberturas a frio, dois reloads e navegação principal passaram no S25 após estabilizar USB e restaurar os reverses; Auth/PKCE e multiplayer nativos continuam pendentes. O [registro Android](docs/stage-6a-android-validation.md) distingue geração, transferência e execução do bundle. O plugin CMake conserva a correção de caminhos longos durante o prebuild. A [preparação 6A](docs/stage-6a.md) permanece como registro histórico.
 
 ### iOS
 

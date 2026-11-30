@@ -1,5 +1,28 @@
 # Etapas 6A.1/6A.2 — ambiente local e validação Android
 
+## Worklets — inicialização no S25 em 30/11/2026
+
+O usuário instalou a development build e relatou `[Worklets] JavaScript context is not available yet`. O log do aplicativo no S25 Ultra (SM-S938B/API 37) confirmou `WorkletsModule.createHybrid` durante `initializeEagerTurboModules`. A ausência de arquivos Metro/Babel personalizados era normal: o preset Expo já inclui o plugin Worklets. Versões preservadas: Expo 58.1.0, RN 0.88.1, Reanimated 4.7.1 e Worklets 0.13.0; Metro 0.87.1, config Expo 58.0.24.
+
+Criado somente `metro.config.js` como correção de runtime: parte de `expo/metro-config`, chama o `getTransformOptions` original, preserva suas opções (inclusive `experimentalImportSupport: true`) e ativa `inlineRequires` **somente no Android**. Web/iOS recebem o resultado original. A hipótese é sensibilidade à ordem de inicialização dos módulos; o [workaround dos mantenedores](https://docs.swmansion.com/react-native-worklets/docs/0.13/guides/troubleshooting/) é documentado para Worklets 0.13 em Bundle Mode. Isso não isola a causa da exceção nativa observada. Sem Babel personalizado, troca de versões, patches em node_modules ou rebuild/reinstalação do APK.
+
+**Resultado real:** com Metro reiniciado e cache limpo, três aberturas a frio no aparelho chegaram à Home, comprovadas por screenshots e `Running "main"`; nenhum erro de contexto Worklets, erro JS ou exceção fatal nos logs desses processos. O reload adicional por `r` ficou inconclusivo: o aparelho saiu do ADB durante o download. Houve quedas anteriores que apagaram os reverses; o usuário autorizou restaurar exclusivamente 8081/8090/54321. Nenhuma mudança em rede Windows, firewall, Docker, Supabase, Auth ou dados do app.
+
+**Verificações atuais:** TypeScript e lint aprovados; carregamento da configuração e comparação com defaults aprovados para Android/web/iOS; export web aprovado, seus 22 bundles JS idênticos à exportação estável anterior; 9 Playwright desktop de interface/movimento aprovados (34,9s, exit 0) no Metro existente. Não reexecutadas as suítes completas históricas abaixo. Evidências locais ignoradas em `.artifacts/worklets-startup/` e `.artifacts/worklets-web-playwright/`; sem serial no relatório. Isso comprova inicialização, sem homologar ainda Auth/PKCE, multiplayer ou toda a matriz física.
+
+O Metro temporário dos testes foi encerrado; API/Supabase existentes permanecem ativos. Para repetir no PowerShell da raiz, executar (parar com Ctrl+C outro Metro que venha a ocupar 8081):
+
+```powershell
+$env:EXPO_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:EXPO_PUBLIC_MATCHMAKING_API_URL = 'http://127.0.0.1:8090'
+adb -d reverse tcp:8081 tcp:8081
+adb -d reverse tcp:8090 tcp:8090
+adb -d reverse tcp:54321 tcp:54321
+npx.cmd expo start --dev-client --localhost --clear --port 8081
+```
+
+Manter o S25 autorizado/conectado; abrir o development build e selecionar 127.0.0.1:8081. Após a Home, `r` no terminal solicita reload. Se o cabo/ADB cair, conferir `adb devices` e restabelecer os mesmos reverses antes de interpretar uma tela de conexão/carregamento como falha Worklets. Para esta mudança bastou reiniciar Metro; o APK instalado foi usado nas três aberturas. A execução 6A.2 abaixo registra o checkpoint anterior, quando o aparelho ainda não estava disponível.
+
 ## 6A.2 — execução de 30/11/2026
 
 Toolchain instalada e **APK debug arm64 compilado e inspecionado**. Regressões locais concluídas, inclusive **112 Playwright aprovados em 23,5 minutos, exit 0**. O usuário confirmou novamente que o S25 está indisponível; ADB detectou zero aparelhos. Instalação e homologação física permanecem pendentes. Os registros 6A.1 abaixo são históricos.

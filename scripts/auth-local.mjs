@@ -5,6 +5,12 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { exportJWK, generateKeyPair } from "jose";
 import { withLocalApi, localInvitePepper } from "./local-api.mjs";
+import {
+  prepareLoopbackNetwork,
+  verifyLoopbackPublishing,
+  assertLoopbackBindings,
+  LOOPBACK_NETWORK,
+} from "./local-network.mjs";
 
 // Local operator tooling only. No values returned by status enter the Expo bundle
 // except the two explicitly public EXPO_PUBLIC_ fields below.
@@ -140,22 +146,59 @@ function verifyPublicBundle(status) {
 }
 
 try {
+  if (!/^project_id\s*=\s*"matchmaking"\s*$/m.test(readFileSync("supabase/config.toml", "utf8")))
+    throw new Error("Local tooling requires the fixed matchmaking project identity.");
+  // No raw CLI startup on its default all-interface bridge. Refuse legacy or
+  // ambiguous containers before starting anything; preserve unrelated projects.
+  if (["start", "database"].includes(mode)) {
+    prepareLoopbackNetwork();
+    // Docker Desktop can ignore the bridge's bind default. A sleep-only probe
+    // must prove actual publication before any database/Auth service is started.
+    verifyLoopbackPublishing();
+  } else {
+    assertLoopbackBindings();
+  }
   await prepareKey();
-  if (mode === "start") {
+  if (["start", "database"].includes(mode)) {
+    const start = mode === "database"
+      ? ["db", "start", "--network-id", LOOPBACK_NETWORK]
+      : ["start", "--exclude", excluded, "--network-id", LOOPBACK_NETWORK];
     process.stdout.write(
-      "Starting local Auth, API and Mailpit; existing database volume is preserved.\n",
+      "Starting local services on the dedicated loopback bridge; existing database volume is preserved.\n",
     );
-    run(cli, ["start", "--exclude", excluded], process.env, true);
+    try {
+      run(cli, start, process.env, true);
+      assertLoopbackBindings({ requireServices: false });
+    } catch (error) {
+      // Only this fixed project, with the CLI's default data-preserving backup.
+      // Stop even after a partial startup; never leave a failed binding check live.
+      run(cli, ["stop", "--project-id", "matchmaking"], process.env, true);
+      throw error;
+    }
     let status = localStatus();
+    if (mode === "database") {
+      if (!status.DB_URL) throw new Error("Local PostgreSQL did not start.");
+      process.stdout.write("PostgreSQL: 127.0.0.1:54322 (loopback only).\n");
+      process.exit(0);
+    }
     // CLI start may only report the existing DB when it was started with db start.
     if (!status.API_URL) {
       process.stdout.write(
         "Restarting this project's stack with the default data-preserving stop.\n",
       );
-      run(cli, ["stop"], process.env, true);
-      run(cli, ["start", "--exclude", excluded], process.env, true);
+      run(cli, ["stop", "--project-id", "matchmaking"], process.env, true);
+      prepareLoopbackNetwork();
+      verifyLoopbackPublishing();
+      try {
+        run(cli, start, process.env, true);
+        assertLoopbackBindings();
+      } catch (error) {
+        run(cli, ["stop", "--project-id", "matchmaking"], process.env, true);
+        throw error;
+      }
       status = localStatus();
     }
+    assertLoopbackBindings();
     publicEnvironment(status);
     const health = await fetch(`${status.API_URL}/auth/v1/health`, {
       headers: { apikey: status.PUBLISHABLE_KEY },
@@ -237,7 +280,7 @@ try {
           { ...env, MATCHMAKING_API_URL: api },
         );
       });
-  } else throw new Error("Use start, test, db, api, realtime or e2e.");
+  } else throw new Error("Use start, database, test, db, api, realtime or e2e.");
 } catch (error) {
   process.stderr.write(`${error.message}\n`);
   process.exitCode = 1;

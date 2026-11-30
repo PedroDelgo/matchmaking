@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const loopback = "http://127.0.0.1";
-const modes = ["web", "android", "staging"];
+const modes = ["web", "android", "usb", "staging"];
 class SetupError extends Error {}
 
 export function isPrivateIPv4(value) {
@@ -142,6 +142,8 @@ function origin(value, remote = false) {
 
 function allowedCorsOrigin(value, mode) {
   if (origin(value) !== value || value.includes("*")) return false;
+  if (mode === "usb")
+    return ["http://localhost:8081", `${loopback}:8081`].includes(value);
   const url = new URL(value);
   return (
     url.protocol === "https:" ||
@@ -183,7 +185,8 @@ export function inspectSetup({
     addresses = lanAddresses(interfaces);
   const add = (level, code, message) => checks.push({ level, code, message });
   if (!modes.includes(mode))
-    throw new SetupError("Modo inválido. Use web, android ou staging.");
+    throw new SetupError("Modo inválido. Use web, android, usb ou staging.");
+  const native = mode === "android" || mode === "usb";
   if (mode === "android" && (!isPrivateIPv4(ip) || !addresses.includes(ip)))
     throw new SetupError(
       "Android exige --ip com IPv4 privado atribuído a uma interface local ativa; nenhuma interface é escolhida automaticamente.",
@@ -208,19 +211,22 @@ export function inspectSetup({
       "Staging exige --auth-url, --api-url e --web-url: origens HTTPS explícitas, sem credenciais, IP, query ou fragmento.",
     );
   const expectedCallback =
-    mode === "android"
-      ? (callback ?? `exp://${ip}:8081/--/auth/callback`)
+    native
+      ? (callback ??
+        (mode === "usb"
+          ? "matchmaking://auth/callback"
+          : `exp://${ip}:8081/--/auth/callback`))
       : `${endpoints.web}/auth/callback`;
   if (
     callback &&
-    (mode !== "android" ||
+    (!native ||
       ![
-        `exp://${ip}:8081/--/auth/callback`,
+        `exp://${mode === "usb" ? "127.0.0.1" : ip}:8081/--/auth/callback`,
         "matchmaking://auth/callback",
       ].includes(callback))
   )
     throw new SetupError(
-      "Callback Android deve ser a URL Expo Go exata deste IP/8081 ou matchmaking://auth/callback para build instalado.",
+      "Callback Android deve ser a URL Expo Go exata deste destino/8081 ou matchmaking://auth/callback para build instalado.",
     );
   const config = readPublicConfig(configText);
   const expectedIssuer =
@@ -288,13 +294,13 @@ export function inspectSetup({
     add(
       !validSite
         ? "error"
-        : mode === "android" && site !== endpoints.web
+        : native && site !== endpoints.web
           ? "warn"
           : "ok",
       "AUTH_SITE_URL",
       !validSite
         ? "auth.site_url inválida/divergente para a prova local."
-        : mode === "android" && site !== endpoints.web
+        : native && site !== endpoints.web
           ? "site_url permanece no PC: no telefone use sempre o callback explícito indicado; o fallback web loopback não abre o app."
           : "site_url corresponde à origem web local.",
     );
@@ -358,6 +364,12 @@ export function inspectSetup({
       "LAN_LIMITS",
       "IPv4 privado não comprova perfil Privado do Windows nem rede confiável. Verifique perfil/gateway/rota Wi-Fi antes de permitir LAN; nada foi alterado. Endereço atribuído não comprova firewall, acesso do telefone ou WebSocket. Auth web em HTTP LAN exige contexto seguro; use o app nativo ou prepare HTTPS confiável.",
     );
+  if (mode === "usb")
+    add(
+      "warn",
+      "USB_UNVERIFIED",
+      "Plano USB exige exatamente um telefone autorizado no ADB e bindings do PC restritos a loopback, inclusive Docker/IPv6. Este diagnóstico não consulta ADB, listeners ou aparelho. Encaminhe somente 8081/8090/54321; nunca PostgreSQL/54322 ou Mailpit/54324. HTTP, WebSocket, Expo Go/build e retorno PKCE precisam de prova no S25; localhost sem reverse aponta ao próprio telefone.",
+    );
   return {
     mode,
     endpoints,
@@ -371,6 +383,14 @@ export function inspectSetup({
       mode === "staging"
         ? []
         : [
+            ...(mode === "usb"
+              ? [
+                  "# Depois da auditoria de bindings e de autorizar exatamente um telefone USB:",
+                  "adb -d reverse tcp:8081 tcp:8081",
+                  "adb -d reverse tcp:8090 tcp:8090",
+                  "adb -d reverse tcp:54321 tcp:54321",
+                ]
+              : []),
             `$env:MATCHMAKING_DEV_HOST = '${mode === "android" ? ip : "127.0.0.1"}'`,
             `$env:MATCHMAKING_INVITE_BASE_URL = '${endpoints.web}'`,
             `$env:CORS_ORIGINS = 'http://127.0.0.1:8081,http://localhost:8081${mode === "android" ? `,${endpoints.web}` : ""}'`,
@@ -378,10 +398,10 @@ export function inspectSetup({
             "# Em outro terminal, com a chave pública existente preservada:",
             `$env:EXPO_PUBLIC_SUPABASE_URL = '${endpoints.auth}'`,
             `$env:EXPO_PUBLIC_MATCHMAKING_API_URL = '${endpoints.api}'`,
-            mode === "android"
+            native
               ? expectedCallback === "matchmaking://auth/callback"
-                ? "npx.cmd expo start --dev-client --lan --clear"
-                : "npx.cmd expo start --go --lan --clear"
+                ? `npx.cmd expo start --dev-client --${mode === "usb" ? "localhost" : "lan"} --clear${mode === "usb" ? " --port 8081" : ""}`
+                : `npx.cmd expo start --go --${mode === "usb" ? "localhost" : "lan"} --clear${mode === "usb" ? " --port 8081" : ""}`
               : "npm.cmd run web",
           ],
   };
@@ -399,7 +419,7 @@ function optionalFile(path) {
 export function main(args = process.argv.slice(2)) {
   if (args.includes("--help")) {
     process.stdout.write(
-      "Inspeção sem alterações/serviços/rede.\nnode scripts/mobile-setup.mjs [--mode web|android|staging] [--ip IPv4] [--callback URL] [--json]\nStaging: --auth-url HTTPS --api-url HTTPS --web-url HTTPS\nAndroid padrão: Expo Go em 8081; build instalado: --callback matchmaking://auth/callback\n",
+      "Inspeção sem alterações/serviços/rede.\nnode scripts/mobile-setup.mjs [--mode web|android|usb|staging] [--ip IPv4] [--callback URL] [--json]\nStaging: --auth-url HTTPS --api-url HTTPS --web-url HTTPS\nAndroid LAN padrão: Expo Go em 8081; build instalado: --callback matchmaking://auth/callback\nUSB: loopback e build instalado por padrão; Expo Go: --callback exp://127.0.0.1:8081/--/auth/callback. ADB e aparelho não são inspecionados.\n",
     );
     return 0;
   }

@@ -65,6 +65,109 @@ test("web loopback stays separate from Android and preserves explicit callback",
   assert(report.commands.includes("npm.cmd run web"));
 });
 
+test("USB plans only three ADB reverse ports and preserves loopback identity with an installed callback", () => {
+  const report = inspectSetup({
+    mode: "usb",
+    env: env(),
+    configText: config("127.0.0.1", "matchmaking://auth/callback"),
+  });
+  assert.equal(report.ready, true);
+  assert.equal(report.callback, "matchmaking://auth/callback");
+  assert.equal(report.emailExternalUrl, "http://127.0.0.1:54321/auth/v1");
+  assert.equal(report.jwtIssuer, report.emailExternalUrl);
+  assert.deepEqual(report.endpoints, {
+    auth: "http://127.0.0.1:54321",
+    api: "http://127.0.0.1:8090",
+    web: "http://127.0.0.1:8081",
+  });
+  assert.deepEqual(
+    report.commands.filter((command) => command.startsWith("adb ")),
+    [
+      "adb -d reverse tcp:8081 tcp:8081",
+      "adb -d reverse tcp:8090 tcp:8090",
+      "adb -d reverse tcp:54321 tcp:54321",
+    ],
+  );
+  assert(
+    report.commands.includes(
+      "npx.cmd expo start --dev-client --localhost --clear --port 8081",
+    ),
+  );
+  assert(
+    report.checks.some(
+      ({ code, level }) => code === "USB_UNVERIFIED" && level === "warn",
+    ),
+  );
+  assert(!report.commands.join("\n").includes("--lan"));
+});
+
+test("USB refuses LAN origins, wildcard binds and callbacks from another device destination", () => {
+  const callback = "matchmaking://auth/callback";
+  const report = inspectSetup({
+    mode: "usb",
+    env: { ...env(ip), MATCHMAKING_DEV_HOST: "0.0.0.0" },
+    configText: config(ip, callback),
+  });
+  for (const code of [
+    "EXPO_PUBLIC_SUPABASE_URL",
+    "EXPO_PUBLIC_MATCHMAKING_API_URL",
+    "EMAIL_EXTERNAL_URL",
+    "CORS_ORIGINS",
+    "API_BIND",
+    "INVITE_ORIGIN",
+  ])
+    assert(errorCodes(report).includes(code));
+  for (const cors of ["*", `http://${ip}:8081`, "https://app.fixture.example"])
+    assert(
+      errorCodes(
+        inspectSetup({
+          mode: "usb",
+          env: { ...env(), CORS_ORIGINS: cors },
+          configText: config("127.0.0.1", callback),
+        }),
+      ).includes("CORS_ORIGINS"),
+    );
+  assert.throws(() => inspectSetup({ mode: "usb", ip }), /somente ao modo android/);
+  for (const invalidCallback of [
+    `exp://${ip}:8081/--/auth/callback`,
+    "exp://localhost:8081/--/auth/callback",
+    "exp://127.0.0.1:8082/--/auth/callback",
+    `${callback}?code=private_fixture`,
+  ])
+    assert.throws(
+      () => inspectSetup({ mode: "usb", callback: invalidCallback }),
+      /Callback Android/,
+    );
+});
+
+test("USB Expo Go is a separate exact PKCE callback and requires its own allowlist entry", () => {
+  const callback = "exp://127.0.0.1:8081/--/auth/callback";
+  const report = inspectSetup({
+    mode: "usb",
+    callback,
+    env: env(),
+    configText: config("127.0.0.1", callback),
+  });
+  assert.equal(report.ready, true);
+  assert.equal(report.callback, callback);
+  assert(
+    report.commands.includes(
+      "npx.cmd expo start --go --localhost --clear --port 8081",
+    ),
+  );
+  assert.deepEqual(
+    errorCodes(
+      inspectSetup({
+        mode: "usb",
+        callback,
+        env: env(),
+        configText: config("127.0.0.1", "matchmaking://auth/callback"),
+      }),
+    ),
+    ["CALLBACK_ALLOWLIST"],
+  );
+});
+
 test("Android requires an assigned RFC1918 address and never chooses an interface", () => {
   for (const value of [
     undefined,
@@ -337,6 +440,17 @@ test("CLI inspection preserves files and never echoes administrative/sensitive i
   );
   for (const secret of secrets)
     assert(!`${child.stdout}${child.stderr}`.includes(secret));
+  assert.deepEqual(hashes(), before);
+  const usb = spawnSync(
+    process.execPath,
+    [resolve(repository, "scripts/mobile-setup.mjs"), "--mode", "usb", "--json"],
+    { encoding: "utf8", windowsHide: true, env: { ...process.env, ...env() } },
+  );
+  assert.equal(usb.error, undefined);
+  const usbReport = JSON.parse(usb.stdout);
+  assert.equal(usbReport.mode, "usb");
+  assert.equal(usbReport.callback, "matchmaking://auth/callback");
+  assert(usbReport.checks.some(({ code }) => code === "USB_UNVERIFIED"));
   assert.deepEqual(hashes(), before);
   const invalid = spawnSync(
     process.execPath,

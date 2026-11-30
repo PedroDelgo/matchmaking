@@ -1,8 +1,79 @@
-# Etapa 6A.1 — rede local e validação Android
+# Etapas 6A.1/6A.2 — ambiente local e validação Android
+
+## 6A.2 — execução de 30/11/2026
+
+Toolchain instalada e **APK debug arm64 compilado e inspecionado**. Regressões locais concluídas, inclusive **112 Playwright aprovados em 23,5 minutos, exit 0**. O usuário confirmou novamente que o S25 está indisponível; ADB detectou zero aparelhos. Instalação e homologação física permanecem pendentes. Os registros 6A.1 abaixo são históricos.
+
+- **Git:** recebidos cinco arquivos staged em `07441c8`, sem alterações fora do index. A autoria exata dos 15 commits recentes foi recuperada somente em `.git/config`, conforme autorização 6A.2. Commit pendente concluído: `44bf40a`.
+- **Docker:** Desktop 4.96.3/Engine 29.9.2 estavam ativos; `flowboard-db-1` em 127.0.0.1:5432 foi preservado. A primeira sonda recusou publicação insegura. O usuário aplicou **Localhost by default**, com seu próprio reinício do Desktop. A sonda seguinte revelou 127.0.0.1 + `::1`; corrigido o guard para reconhecer ambos como localhost, exigindo IPv4 por publicação e recusando wildcard/LAN/IPv6 global/link-local. Dois casos novos falharam antes e passaram depois; 33 testes mobile/rede aprovados. Commit `50e8cca`.
+- **Prova operacional:** `auth:local` passou pelo guard e iniciou seis containers; 54321/54322/54324 publicadas exclusivamente em 127.0.0.1/`::1`, confirmadas no Docker **e nos listeners Windows**. Conexões do host aos próprios endereços não-loopback recusaram 54322/54324 em IPv4/IPv6. Isso não substitui teste a partir de outro cliente. Firewall, perfil de rede, volumes, pepper e chave preservados. LAN continua sem homologação; USB não encaminhará banco/Mailpit.
+- **Instalação autorizada:** usuário leu/aceitou explicitamente o [contrato Android SDK](https://developer.android.com/studio/terms). Downloads oficiais com SHA256 conferido: [Microsoft OpenJDK](https://learn.microsoft.com/en-us/java/openjdk/download) 17.0.21.1+2 em `%LOCALAPPDATA%\Programs\Microsoft\OpenJDK17\jdk-17.0.21.1+2`; [Android Studio](https://developer.android.com/studio) Rabbit2/2026.2.2 Patch3 em `%LOCALAPPDATA%\Programs\android-studio` (assinatura Google válida e atalho no menu Iniciar); Command-line Tools 22.0 em `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest`. Wizard/telemetria do Studio não respondidos.
+- **SDK instalado:** Platform Tools 37.0.3/ADB 1.0.41, `platforms;android-37.0` revisão 2, Build Tools 37.0.0, NDK 27.1.12297006 e CMake 3.30.5. O ID real da plataforma é `android-37.0`. O Gradle também instalou Build Tools 36.0.0 e CMake 3.22.1 pelos defaults dos módulos; preservados. `sdkmanager --list`/`--list_installed` executados, inventário final com exit 0. A CLI avisa sobre futura substituição por Android CLI; isso não impediu a instalação.
+- **Ambiente:** JAVA_HOME, ANDROID_HOME e três entradas PATH definidos somente no usuário; valores anteriores guardados localmente em `%LOCALAPPDATA%\MatchmakingSetup\environment-before.json`. Ambiente de máquina, LongPathsEnabled e workspace original preservados. `java -version`, `javac -version`, `adb version` e Gradle 9.4.1 `--version` passaram usando JDK 17. Não instalado Gradle global, emulador, driver adicional ou serviço pago.
+- **Expo:** alinhados somente Expo 58.1.0, Router 58.0.33, Crypto 58.0.9 e Jest Expo 58.0.16, após revisão dos changelogs/peers oficiais SDK 58; RN 0.88.1 e demais versões diretas preservadas. `check:deps` online aprovado. Audit permanece 22 moderados/20 omit-dev, zero altos/críticos; sem audit fix/overrides. Manifests anteriores preservados em `.artifacts/stage6a2/`.
+- **Falha real e correção Android:** a primeira compilação falhou no Ninja do Worklets por caminho longo. Selecionar apenas CMake 3.30.5 não resolveu: ambos os pacotes SDK incluem Ninja 1.10.2, enquanto o Expo permitia objetos de 1024 caracteres. O plugin local `plugins/withAndroidCmake.cjs` persiste CMake 3.30.5 e `expo.android.cmakeObjectPathMax=240` no prebuild, permitindo hashing de caminhos. Cache efetivo do Worklets confirmou ambos; a terceira compilação concluiu em 5m04s, 486 tarefas (54 executadas). Restam avisos CMake de comprimento e depreciações Gradle; não impedem este build, nem provam outros caminhos/ABIs. Sem editar node_modules, mover o workspace ou habilitar LongPathsEnabled.
+- **APK inspecionado:** `android/app/build/outputs/apk/debug/app-debug.apk`, 92.703.754 bytes, SHA256 `9452f7f032b3a80ff59696e3781b94c5a116813758b4321421a5fea23835299a`. `apksigner verify` e `zipalign -c -P 16 4` passaram. Certificado corresponde ao debug keystore preservado (SHA256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`). Package `app.matchmaking.local`, versão 1.0.0/1, debuggable, ABI arm64-v8a, compile 37/min 24/target 36; schemes `matchmaking`, `exp+matchmaking` e launcher conferidos no manifest compilado. Recursos SecureStore excluem seus dados de backup e transferência. APK, keystore e projeto nativo continuam ignorados pelo Git.
+- **Inspeção de valores privados:** nenhum valor privado conhecido encontrado em 281 arquivos (Git, plugin e exports) ou nas 1.310 entradas descomprimidas do APK. Valores não impressos. APK development não embarca JS: precisa do Metro. O scan também cobriu os bundles Hermes exportados separadamente; isso não garante ausência de qualquer segredo desconhecido.
+- **Validação final:** TypeScript app/backend, lint, 208 Jest/32 suítes, 5 Node backend, 33 Node mobile/rede, 48 PostgreSQL, 15 Auth, 10 Realtime e 112 Playwright aprovados. Realtime incluiu restart isolado. Builds backend, web e Hermes Android/iOS passaram. Prebuild sem limpeza preservou o hash do debug keystore; Gradle/APK concluídos. Web reexportada após o E2E com API estável `http://127.0.0.1:8090`, removendo a referência efêmera do runner; scan de valores privados repetido e aprovado.
+- **Smoke e encerramento:** API manual na 8090 e Metro development na 8081 iniciaram e tiveram listeners Windows somente em 127.0.0.1. Metro `/status` respondeu 200/`packager-status:running`; consulta à API sem JWT respondeu 401. Sem telefone, não houve reverse nem prova USB/PKCE/WS nativa. Metro encerrou normalmente; parada do filho exato da API permitiu cleanup do runner, exit 0. Conferência final: zero usuários/fixtures, perfis, torneios e logins API temporários; sete migrations presentes. Stack Matchmaking parada com backup padrão, sem apagar volumes; nenhuma escuta nas cinco portas do projeto. Docker Desktop e `flowboard-db-1` saudável permaneceram ativos.
+
+Checkpoints locais: `44bf40a` (commit 6A.1 pendente), `50e8cca` (localhost IPv4/IPv6), `fa7aa9b` (alinhamento Expo), `576397a` (CMake/caminhos), mais o commit deste registro/README/plano de staging. Sem EAS hospedado, upload de APK, push ou deploy. Logs SDK/Gradle/audit e sondas estão em `.artifacts/stage6a2/`, ignorado; o APK permanece no projeto Android ignorado. Próxima intervenção humana: conectar/autorizar o S25 e executar a matriz física abaixo. Acesso LAN, segundo dispositivo físico e os serviços externos da 6B continuam sem homologação/autorização.
+
+Para repetir somente o build, sem telefone, carregar o ambiente abaixo e executar na raiz:
+
+```powershell
+npx.cmd expo prebuild --platform android --no-install --no-clean
+Push-Location android
+try {
+  .\gradlew.bat :app:assembleDebug --no-daemon --console=plain --max-workers=4 '-PreactNativeArchitectures=arm64-v8a'
+} finally {
+  Pop-Location
+}
+```
+
+### Executar com as ferramentas instaladas
+
+No S25, habilitar Opções do desenvolvedor (sete toques em Número de compilação), Depuração USB, conectar cabo de dados, desbloquear e autorizar a chave RSA deste PC. `adb devices` deve mostrar exatamente um aparelho autorizado; não copiar seu serial para o relatório. Não houve reverse ou instalação enquanto o ADB estava vazio.
+
+Em cada terminal já aberto antes da instalação, carregar os valores de usuário (um terminal herdado do VS Code pode ter ambiente antigo):
+
+```powershell
+$env:JAVA_HOME = [Environment]::GetEnvironmentVariable('JAVA_HOME', 'User')
+$env:ANDROID_HOME = [Environment]::GetEnvironmentVariable('ANDROID_HOME', 'User')
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\cmdline-tools\latest\bin;$env:Path"
+```
+
+Com Docker Desktop ativo, no terminal da API:
+
+```powershell
+$env:MATCHMAKING_DEV_HOST = '127.0.0.1'
+$env:MATCHMAKING_INVITE_BASE_URL = 'http://127.0.0.1:8081'
+$env:CORS_ORIGINS = 'http://127.0.0.1:8081,http://localhost:8081'
+npm.cmd run auth:local
+# Só continuar se auth:local terminar com sucesso e os bindings forem localhost.
+npm.cmd run api:local
+```
+
+No terminal do aplicativo, após autorizar o aparelho:
+
+```powershell
+$env:EXPO_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:EXPO_PUBLIC_MATCHMAKING_API_URL = 'http://127.0.0.1:8090'
+npm.cmd run mobile:setup -- --mode usb
+adb -d reverse tcp:8081 tcp:8081
+adb -d reverse tcp:8090 tcp:8090
+adb -d reverse tcp:54321 tcp:54321
+npm.cmd run android:build:local -- --no-bundler
+npx.cmd expo start --dev-client --localhost --clear --port 8081
+```
+
+No launcher instalado, selecionar o servidor 127.0.0.1:8081; no PC abrir a mesma origem no navegador. A chave pública permanece no `.env.local` existente. Não iniciar outro servidor na 8081, encaminhar banco/Mailpit, limpar dados do app ou trocar issuer/PKCE. Cadastro/recuperação devem iniciar na instalação que receberá o callback; Mailpit permanece somente no PC. O roteiro de teste A/B e a matriz física abaixo continuam obrigatórios.
+
+## 6A.1 — registro anterior
 
 Execução inicial em **29/11/2026**, reauditada em **30/11/2026**. Entregues diagnóstico USB e bloqueio de inicialização com publicação insegura. **Homologação Android bloqueada:** o usuário confirmou novamente que o S25 não está disponível; ADB/SDK/JDK continuam ausentes. Docker Desktop está desligado nesta retomada; a última sonda real, de 29/11, recusou a publicação. Sem APK, push, deploy, infraestrutura externa ou instalação de toolchain nesta etapa.
 
-## Retomada de 30/11/2026 — estado atual
+## 6A.1 — retomada de 30/11/2026, antes da 6A.2
 
 ### Git e preservação
 

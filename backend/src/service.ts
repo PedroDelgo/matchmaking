@@ -8,6 +8,7 @@ import {
   saveResult,
   saveParticipants,
   insertBracket,
+  confirmationMetadata,
 } from "./repository";
 import {
   recordResult,
@@ -21,6 +22,7 @@ import type { Tournament } from "../../src/features/tournaments/domain/types";
 import { parseImportSnapshot } from "../../src/features/tournaments/domain/snapshot";
 
 export type CommandResponse = {
+  updatedAt?: string;
   syncSequence?: number;
   access?: {
     role: "organizer" | "participant" | "viewer";
@@ -168,6 +170,13 @@ export function createCommandService(
             invalidated,
           }),
         ],
+      );
+      Object.assign(
+        response,
+        await confirmationMetadata(client, command.tournamentId),
+        {
+          access: { role: "organizer" },
+        },
       );
       await client.query(
         `insert into matchmaking_private.command_receipts(tournament_id,actor_id,command_id,command_version,payload_hash,revision,response) values($1,$2,$3,$4,$5,$6,$7::jsonb)`,

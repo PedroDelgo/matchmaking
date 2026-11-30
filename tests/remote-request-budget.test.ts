@@ -12,7 +12,11 @@ import {
 test("request budget: criar, reunir quatro jogadores, sortear e concluir", async () => {
   const id = "11111111-1111-4111-8111-111111111111";
   let revision = 0;
-  let tournament = createTournament({ name: "Copa", modality: "Truco", capacity: 4 });
+  let tournament = createTournament({
+    name: "Copa",
+    modality: "Truco",
+    capacity: 4,
+  });
   const requests: string[] = [];
   const request = jest.fn(async (url: unknown, init?: RequestInit) => {
     const path = new URL(String(url)).pathname;
@@ -32,19 +36,40 @@ test("request budget: criar, reunir quatro jogadores, sortear e concluir", async
     return {
       ok: true,
       status: 200,
-      json: async () => path === "/tournaments" && init?.method === "GET"
-        ? { items: [], nextCursor: null }
-        : { tournamentId: id, revision, tournament: JSON.parse(JSON.stringify(tournament)) },
+      json: async () =>
+        path === "/tournaments" && init?.method === "GET"
+          ? { items: [], nextCursor: null }
+          : {
+              tournamentId: id,
+              revision,
+              syncSequence: revision,
+              access: { role: "organizer" },
+              tournament: JSON.parse(JSON.stringify(tournament)),
+            },
     } as Response;
   });
   const disk = new Map<string, string>();
   let sequence = 0;
-  const journal = createJournal("request-budget", {
-    getItem: async (key) => disk.get(key) ?? null,
-    setItem: async (key, value) => { disk.set(key, value); },
-    removeItem: async (key) => { disk.delete(key); },
-  }, () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, "0")}`);
-  const client = new RemoteTournaments("http://127.0.0.1:8090", "organizer", () => "token", request, journal);
+  const journal = createJournal(
+    "request-budget",
+    {
+      getItem: async (key) => disk.get(key) ?? null,
+      setItem: async (key, value) => {
+        disk.set(key, value);
+      },
+      removeItem: async (key) => {
+        disk.delete(key);
+      },
+    },
+    () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, "0")}`,
+  );
+  const client = new RemoteTournaments(
+    "http://127.0.0.1:8090",
+    "organizer",
+    () => "token",
+    request,
+    journal,
+  );
   try {
     await client.create({ name: "Copa", modality: "Truco", capacity: 4 });
     for (const displayName of ["Ana", "Bia", "Caio", "Davi"])
@@ -52,9 +77,15 @@ test("request budget: criar, reunir quatro jogadores, sortear e concluir", async
     await client.mutate(id, "draw_bracket", {});
     while (tournament.status !== "completed") {
       const match = tournament.matches.find((m) => m.status === "ready")!;
-      await client.mutate(id, "record_result", { matchId: match.id, score1: 3, score2: 1 });
+      await client.mutate(id, "record_result", {
+        matchId: match.id,
+        score1: 3,
+        score2: 1,
+      });
     }
-    expect(client.getSnapshot().details[id].data?.tournament.status).toBe("completed");
+    expect(client.getSnapshot().details[id].data?.tournament.status).toBe(
+      "completed",
+    );
     const counts = {
       total: requests.length,
       post: requests.filter((r) => r.startsWith("POST")).length,
@@ -62,7 +93,7 @@ test("request budget: criar, reunir quatro jogadores, sortear e concluir", async
       detail: requests.filter((r) => r === `GET /tournaments/${id}`).length,
     };
     console.info("request-budget", JSON.stringify(counts));
-    expect(counts.total).toBeLessThanOrEqual(27);
+    expect(counts.total).toBeLessThanOrEqual(9);
   } finally {
     client.dispose();
   }

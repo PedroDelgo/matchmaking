@@ -7,6 +7,23 @@ import type {
 } from "../../src/features/tournaments/domain/types";
 import { validateTournament } from "../../src/features/tournaments/domain/validation";
 
+// Called while the aggregate lock is held, after its event trigger has run.
+// The watermark and snapshot must describe the same committed transaction.
+export async function confirmationMetadata(client: PoolClient, id: string) {
+  const {
+    rows: [row],
+  } = await client.query(
+    `select t.updated_at,h.sequence from public.tournaments t
+     left join matchmaking_private.tournament_sync_heads h on h.tournament_id=t.id
+     where t.id=$1`,
+    [id],
+  );
+  return {
+    syncSequence: Number(row.sequence ?? 0),
+    updatedAt: row.updated_at.toISOString() as string,
+  };
+}
+
 export async function insertParticipant(
   client: PoolClient,
   id: string,

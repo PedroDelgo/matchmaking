@@ -658,12 +658,18 @@ test("lista iniciada antes de um commit não substitui os resumos atualizados", 
       return listCalls === 1
         ? old.promise
         : response({
-            items: [{ tournamentId: id, name: "Resumo atual" }],
+            items: [{ tournamentId: id, name: t.name, revision }],
             nextCursor: null,
           });
     }
     if (init?.method === "POST") revision = 2;
-    return response({ tournamentId: id, revision, tournament: t });
+    return response({
+      tournamentId: id,
+      revision,
+      syncSequence: revision,
+      access: { role: "organizer" },
+      tournament: t,
+    });
   });
   const client = new RemoteTournaments(
     "http://127.0.0.1:8090",
@@ -677,9 +683,8 @@ test("lista iniciada antes de um commit não substitui os resumos atualizados", 
   await client.mutate(id, "draw_bracket", {});
   old.resolve(response({ items: [], nextCursor: null }));
   await stale;
-  expect(client.getSnapshot().items.map((i) => i.name)).toEqual([
-    "Resumo atual",
-  ]);
+  expect(client.getSnapshot().items.map((i) => i.name)).toEqual([t.name]);
+  expect(listCalls).toBe(1);
 });
 test("criação com resposta perdida pode ser retomada sem o formulário reconstruir o comando", async () => {
   const { journal } = setup(),

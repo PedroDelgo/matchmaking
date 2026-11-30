@@ -119,6 +119,28 @@ test("dez eventos próximos fazem um GET; duplicados, antigos e terceiros são i
     status: "connected",
   });
 });
+
+test("resposta do comando cobre o próprio sinal sem cancelar reconciliação de rejoin", async () => {
+  const h = setup();
+  sync = h.sync;
+  sync.retain(cup);
+  await flush();
+  h.channels[0].status("SUBSCRIBED");
+  h.cursor(1);
+  sync.accepted(cup, 1);
+  await jest.advanceTimersByTimeAsync(0);
+  expect(h.request).toHaveBeenCalledTimes(2);
+  h.channels[0].receive(signal(2));
+  sync.accepted(cup, 2);
+  await jest.advanceTimersByTimeAsync(80);
+  expect(h.request).toHaveBeenCalledTimes(2);
+  expect(h.states.get(cup)?.status).toBe("connected");
+  h.channels[0].receive(signal(3));
+  sync.accepted(cup, 2);
+  h.cursor(3);
+  await jest.advanceTimersByTimeAsync(80);
+  expect(h.request).toHaveBeenCalledTimes(3);
+});
 test("mudança durante o GET gera uma reconciliação posterior sem perder a janela inicial", async () => {
   const h = setup();
   sync = h.sync;

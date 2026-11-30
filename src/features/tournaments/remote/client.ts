@@ -20,6 +20,7 @@ export type RemoteStatus =
   | "offline"
   | "refreshing";
 export type RemoteSnapshot = {
+  updatedAt?: string;
   access?: {
     role: "organizer" | "participant" | "viewer";
     participantId?: string;
@@ -211,6 +212,8 @@ export class RemoteTournaments {
   private accessToken: string | null = null;
   private listGeneration = 0;
   private accessGeneration = new Map<string, number>();
+  private summaryGeneration = 0;
+  private summaryWrites = new Map<string, number>();
   private realtime: TournamentRealtime;
   setAccessToken(token: string | null) {
     const changed = this.accessToken !== token;
@@ -562,13 +565,14 @@ export class RemoteTournaments {
   }
   list(append = false): Promise<void> {
     const generation = this.listGeneration;
-    return this.dedup(`list:${generation}`, async () => {
+    const summaryGeneration = this.summaryGeneration;
+    const cursor = append ? this.state.nextCursor : null;
+    return this.dedup(`list:${generation}:${cursor ?? "first"}`, async () => {
       this.publish({
         status: this.state.items.length ? "refreshing" : "loading",
         error: undefined,
       });
       try {
-        const cursor = append ? this.state.nextCursor : null;
         const page = await this.http<{
           items: TournamentSummary[];
           nextCursor: string | null;
@@ -577,9 +581,24 @@ export class RemoteTournaments {
         );
         if (generation !== this.listGeneration) return;
         const byId = new Map(
-          (append ? this.state.items : []).map((t) => [t.tournamentId, t]),
+          this.state.items
+            .filter(
+              (t) =>
+                append ||
+                (this.summaryWrites.get(t.tournamentId) ?? 0) >
+                  summaryGeneration,
+            )
+            .map((t) => [t.tournamentId, t]),
         );
-        page.items.forEach((t) => byId.set(t.tournamentId, t));
+        page.items.forEach((t) => {
+          const patched = byId.get(t.tournamentId);
+          if (
+            !patched ||
+            t.revision > patched.revision ||
+            (this.summaryWrites.get(t.tournamentId) ?? 0) <= summaryGeneration
+          )
+            byId.set(t.tournamentId, t);
+        });
         this.publish({
           items: [...byId.values()],
           nextCursor: page.nextCursor,
@@ -679,7 +698,32 @@ export class RemoteTournaments {
       syncSequence: r.syncSequence ?? old?.syncSequence,
       access: r.access ?? old?.access,
     };
+    const t = next.tournament;
+    const previousSummary = this.state.items.find(
+      (item) => item.tournamentId === r.tournamentId,
+    );
+    const summary: TournamentSummary = {
+      tournamentId: r.tournamentId,
+      name: t.name,
+      modality: t.modality,
+      capacity: t.capacity,
+      status: t.status,
+      revision: r.revision,
+      participantCount: t.participants.length,
+      completedMatches: t.matches.filter((m) => m.status === "completed")
+        .length,
+      totalMatches: t.matches.length,
+      champion: t.participants.find((p) => p.id === t.championId)?.displayName,
+      createdAt: t.createdAt,
+      updatedAt: r.updatedAt ?? previousSummary?.updatedAt ?? t.createdAt,
+    };
+    this.summaryWrites.set(r.tournamentId, ++this.summaryGeneration);
     this.publish({
+      items: previousSummary
+        ? this.state.items.map((item) =>
+            item.tournamentId === r.tournamentId ? summary : item,
+          )
+        : [summary, ...this.state.items],
       details: {
         ...this.state.details,
         [r.tournamentId]: { data: next, status: "success" },
@@ -716,7 +760,9 @@ export class RemoteTournaments {
             r.tournamentId,
           ) ||
           !Number.isSafeInteger(r.revision) ||
-          r.revision < 0
+          r.revision < 0 ||
+          (r.syncSequence !== undefined &&
+            (!Number.isSafeInteger(r.syncSequence) || r.syncSequence < 0))
         )
           throw new Error();
         parseImportSnapshot(r.tournament);
@@ -750,9 +796,13 @@ export class RemoteTournaments {
           [key.replace(/^mutation:/, "")]: false,
         },
       });
+      if (path === "/tournament-imports") return r;
+      // New commands carry a transactional snapshot and watermark. Legacy
+      // receipts are still reconciled once; imports retain canonical checking.
+      if (r.syncSequence !== undefined && r.access)
+        return this.state.details[r.tournamentId]?.data ?? r;
       this.listGeneration++;
       void this.list();
-      if (path === "/tournament-imports") return r;
       try {
         return await this.detail(r.tournamentId, true);
       } catch (error) {

@@ -35,6 +35,7 @@ type Entry = {
   snapshotSequence: number;
   connected: boolean;
   dirty: boolean;
+  forceRead: boolean;
   loading: boolean;
   stop?: () => void;
   timer?: ReturnType<typeof setTimeout>;
@@ -80,6 +81,7 @@ export class TournamentRealtime {
         snapshotSequence: 0,
         connected: false,
         dirty: false,
+        forceRead: false,
         loading: false,
         failures: 0,
         state: { status: "connecting", sequence: 0, accessSequence: 0 },
@@ -131,6 +133,18 @@ export class TournamentRealtime {
       accessSequence: Math.max(entry.state.accessSequence, sequence),
     };
     this.publish(id, entry.state);
+    // A command response can cover its own signal before the debounce fires.
+    // Authorization/rejoin reads remain mandatory even when already current.
+    if (
+      entry.timer &&
+      !entry.forceRead &&
+      entry.snapshotSequence >= entry.state.sequence
+    ) {
+      clearTimeout(entry.timer);
+      entry.timer = undefined;
+      entry.dirty = false;
+      this.status(id, entry, entry.connected ? "connected" : "reconnecting");
+    }
     if (entry.state.status === "access-ended" && this.active)
       void this.start(id, entry);
   }
@@ -163,6 +177,7 @@ export class TournamentRealtime {
     entry.connected = false;
     entry.loading = false;
     entry.dirty = false;
+    entry.forceRead = false;
     stop?.();
   }
   private status(id: string, entry: Entry, status: SyncStatus) {
@@ -261,10 +276,11 @@ export class TournamentRealtime {
       sequence: signal.sequence,
     };
     this.publish(id, entry.state);
-    this.schedule(id, entry);
+    this.schedule(id, entry, 80, false);
   }
-  private schedule(id: string, entry: Entry, delay = 80) {
+  private schedule(id: string, entry: Entry, delay = 80, force = true) {
     entry.dirty = true;
+    entry.forceRead ||= force;
     if (entry.loading || entry.timer || !this.active) return;
     const generation = entry.generation;
     entry.timer = setTimeout(() => {
@@ -275,6 +291,7 @@ export class TournamentRealtime {
   }
   private async reconcile(id: string, entry: Entry, generation: number) {
     entry.dirty = false;
+    entry.forceRead = false;
     entry.loading = true;
     this.status(id, entry, "updating");
     try {

@@ -82,11 +82,16 @@ test("creation is atomic, strict, actor owned, concurrent and idempotent across 
   ]);
   assert.deepEqual(first, repeat);
   assert.equal(first.revision, 1);
+  assert.equal(first.syncSequence, 1);
+  assert.deepEqual(first.access, { role: "organizer" });
+  assert.ok(first.updatedAt && Number.isFinite(Date.parse(first.updatedAt)));
   assert.notEqual(first.tournamentId, first.tournament.id);
   const next = await execute(
     a,
     command(first, "add_participant", { displayName: "Ana" }),
   );
+  assert.equal(next.syncSequence, 2);
+  assert.deepEqual(next.access, { role: "organizer" });
   assert.deepEqual(await cloud.operate(a, op), first);
   assert.equal(
     (await cloud.detail(a, first.tournamentId)).revision,

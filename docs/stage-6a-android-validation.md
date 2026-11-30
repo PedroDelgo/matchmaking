@@ -1,8 +1,103 @@
 # Etapa 6A.1 — rede local e validação Android
 
-Execução em **29/11/2026**. Entregues diagnóstico USB e bloqueio de inicialização com publicação insegura. **Homologação Android bloqueada:** o usuário confirmou que o S25 não está disponível agora; ADB/SDK/JDK não estão instalados. O Docker Desktop atual ignora o binding padrão da rede, por isso a stack permanece parada. Sem APK, push, deploy, infraestrutura externa ou instalação de toolchain nesta etapa.
+Execução inicial em **29/11/2026**, reauditada em **30/11/2026**. Entregues diagnóstico USB e bloqueio de inicialização com publicação insegura. **Homologação Android bloqueada:** o usuário confirmou novamente que o S25 não está disponível; ADB/SDK/JDK continuam ausentes. Docker Desktop está desligado nesta retomada; a última sonda real, de 29/11, recusou a publicação. Sem APK, push, deploy, infraestrutura externa ou instalação de toolchain nesta etapa.
 
-## Checkpoint inicial
+## Retomada de 30/11/2026 — estado atual
+
+### Git e preservação
+
+Estado inicial: `main` limpa em `07441c88fc7dd0331d83a5e5f69ff5ad3c377cf8`, igual a `origin/main`. Antes de editar, executados `git status`, `git branch --show-current`, `git log --oneline -30`, `git diff`, `git diff --cached` e `git ls-files --others --exclude-standard`. `git ls-remote origin refs/heads/main` confirmou o mesmo hash no GitHub: **os sete commits da 6A e o commit 6A.1 já estão enviados**, por ação anterior a esta retomada. Não repetidos, alterados ou enviados aqui. Nenhum AGENTS adicional encontrado nos diretórios ancestrais ou no projeto.
+
+README, 6A, 5E, plano de staging, relatório 6A.1 existente, Expo/EAS, TOML, exemplos de ambiente e scripts locais revisados. `.env.local`, chave de assinatura e pepper preservados; nenhum segredo foi impresso ou acrescentado ao Git. Configuração, package/applicationId, dependências e migrations existentes mantidos.
+
+### Rede e serviços
+
+Auditoria somente leitura, antes de qualquer servidor de teste:
+
+| Item | Evidência atual |
+| --- | --- |
+| Rede ativa | Ethernet, perfil **Público**, IPv4 `192.168.0.156/24`, gateway `192.168.0.1`; IPv6 global e link-local presentes |
+| Firewall efetivo | Habilitado em Domain/Private/Public; entrada Block, saída Allow; regras locais permitidas |
+| Node | Duas regras de entrada Allow, perfil Public, TCP/UDP, porta/endereço local/remoto Any, programa `C:\Program Files\nodejs\node.exe` |
+| Docker | Duas regras equivalentes para `com.docker.backend.exe`, TCP/UDP, perfil Public, escopos Any |
+| Listeners do projeto | Nenhum em 8081/8090/54321/54322/54324 na auditoria inicial; processos correspondentes inexistentes |
+| Portproxy | `netsh interface portproxy show all` vazio |
+| Docker/WSL | Distribuição `docker-desktop` registrada; daemon/pipe Linux e processos Desktop/backend indisponíveis; `.wslconfig` de usuário ausente; sem interface WSL ativa observada |
+| Bindings e volumes atuais | Não consultáveis com daemon desligado. Não se inferiu exclusão de containers/volumes; não houve início/parada de containers, probe, alteração global ou remoção nesta retomada |
+
+Comandos: `Get-NetConnectionProfile`, `Get-NetIPAddress`, `Get-NetIPConfiguration`, `Get-NetFirewallProfile -PolicyStore ActiveStore`, `Get-NetFirewallRule` com filtros de aplicação/porta/endereço, `Get-NetTCPConnection -State Listen` associado a `Get-Process`, `netsh interface portproxy show all`, `docker version`, `docker ps -a`, `docker network ls`, `wsl.exe --list --quiet` e leitura seletiva de opções Docker. As opções de binding procuradas não estavam explicitadas no arquivo de settings; isso **não comprova o padrão efetivo**. Consultas Windows/Docker/Git remoto inicialmente recusadas pela sandbox foram repetidas com autorização de leitura; não se confundiu a recusa da sandbox com ausência de configuração.
+
+**Caminho recomendado continua USB**, com todos os serviços no PC em `127.0.0.1` e reverse exclusivamente de 8081, 8090 e 54321. Não exige nova regra Allow de LAN. IPv6/wildcard não passam no guard Docker. PostgreSQL/54322 e Mailpit/54324 ficam fora do reverse e do acesso do telefone. A [documentação Docker Desktop](https://docs.docker.com/desktop/features/networking/) confirma a opção de localhost por padrão e a passagem do tráfego pelo backend; a [documentação de publicação](https://docs.docker.com/engine/network/port-publishing/) explica o alcance das portas e a restrição de versões anteriores ao Engine28.
+
+**LAN continua bloqueada.** Regras amplas existentes não foram alteradas e não há prova a partir de outro cliente IPv4/IPv6. Antes de reativar a stack, revisar manualmente a opção Desktop de binding e seu impacto em outros projetos, como no checkpoint de 29/11 abaixo. Não iniciar a stack diretamente pela CLI nem remover a sonda para contornar esse gate. A opção global só deve ser aplicada pelo usuário após essa revisão; não foi presumida segura para os demais projetos.
+
+### Correção de encerramento após falha
+
+A revisão encontrou uma lacuna no fluxo de `auth:local`: a primeira checagem pós-start aceitava stack parcial, enquanto a checagem final de serviços, status e health ficava fora do tratamento de parada. Uma falha tardia podia deixar containers iniciados em execução. Isso foi identificado por inspeção do código, **sem ocorrência real de exposição nesta retomada**.
+
+`withLocalStartupCleanup` agora cobre todo o período entre início e aprovação final, incluindo o caminho database, reinício DB-only, status, bindings, health assíncrono e aplicação de migrations. Qualquer erro tenta somente `supabase stop --project-id matchmaking`, com backup padrão. Pré-checagens e sonda continuam antes dessa fronteira. Se a parada também falhar, o comando informa que ela não foi confirmada e orienta manter os testes do aparelho bloqueados; não garante que os serviços tenham parado, não imprime saída capturada nem declara encerramento bem-sucedido.
+
+Quatro testes novos cobrem stack sem Mailpit na prova final, publicação IPv6 surgindo após a primeira checagem, falhas de início/status/health e falha da própria parada. Os 27 testes anteriores foram preservados: **31 Node mobile/rede aprovados**. São testes de controle/metadata com doubles, não uma nova prova do runtime Docker. `npm.cmd run auth:local` real recusou o daemon desligado com exit1 e `Docker inspection failed; local services were not authorized.`, antes de criar chave/rede/sonda ou iniciar serviços. A stack real continua desligada.
+
+### Toolchain, USB e build
+
+`adb`, `java`, `javac`, `studio64` e `sdkmanager` ausentes do PATH; JAVA_HOME/ANDROID_HOME/ANDROID_SDK_ROOT ausentes. Diretórios padrão e entradas de instalação de Studio/SDK/JDK não encontrados. Consulta PnP sanitizada: zero nomes Samsung/Galaxy/Android/ADB presentes. **Usuário confirmou nesta conversa: S25 indisponível agora.** Não executados `adb devices`, reverse, Gradle, instalação ou lançamento no telefone; nenhum serial coletado.
+
+O procedimento de instalação Windows11 e autorização física abaixo continua aplicável. Conferidos novamente no código instalado: API37/Build Tools37.0.0, target36/min24, NDK27.1.12297006, CMake3.30.5, AGP9.2.1 e wrapper Gradle9.4.1. [SDK58](https://docs.expo.dev/versions/v58.0.0/) confirma compile37/target36; [AGP9.2](https://developer.android.com/build/releases/agp-9-2-0-release-notes) confirma JDK17/Gradle9.4.1. Não instalar somente Platform36 seguindo o registro histórico 6A. LongPathsEnabled continua0; não alterado registro, PATH global ou diretório do projeto.
+
+`mobile:setup --mode usb`, com API loopback definida apenas no processo, aprovou coerência de URLs, issuer, callback instalado, CORS e origem dos convites. Esse resultado não comprova HTTP, socket, PKCE, SecureStore ou disponibilidade do dispositivo. Realtime permanece no proxy54321, sem porta própria a encaminhar. USB usa HTTP/WS local; staging futuro exige HTTPS/WSS. Expo Go continua um caminho separado, com callback exato ainda ausente da allowlist atual. O roteiro abaixo preserva Mailpit somente no PC e o verifier na instalação que iniciou a autenticação.
+
+Prebuild Android repetido com `--no-install` em **nova cópia isolada** `.artifacts/stage6a1-refresh/prebuild`, contendo somente package/app/EAS, sem copiar env/chaves. Aprovado; package `app.matchmaking.local`, schemes, `singleTask`, resize, orientação livre, SystemUI light e referências SecureStore conferidos. XMLs de backup são recursos da biblioteca SecureStore, não arquivos gerados dentro do app. Não houve Gradle/merge Release, APK ou instalação. A matriz física abaixo permanece inteira **Não executado**; Auth e multiplayer Android ainda não têm resultado.
+
+### Compatibilidade Expo — análise sem atualização
+
+`npm.cmd run check:deps` online terminou com exit1, mantendo **quatro divergências**:
+
+| Pacote | Instalado | Recomendação online |
+| --- | --- | --- |
+| Expo | 58.0.26 | ~58.1.0 |
+| Expo Router | 58.0.32 | ~58.0.33 |
+| Expo Crypto | 58.0.8 | ~58.0.9 |
+| Jest Expo | 58.0.15 | ~58.0.16 |
+| Dev Client | 58.0.22 | Nenhuma divergência apontada |
+| SystemUI | 58.0.7 | Nenhuma divergência apontada |
+| React Native | 0.88.1 | Nenhuma divergência apontada |
+| Reanimated / Worklets | 4.7.1 / 0.13.0 | Nenhuma divergência apontada |
+| SecureStore | 58.0.3 | Nenhuma divergência apontada |
+
+Consultados `npm view` dos quatro candidatos e changelogs oficiais da **branch sdk-58**, pois main não mostrava todas essas versões. [Expo58.1.0](https://github.com/expo/expo/blob/sdk-58/packages/expo/CHANGELOG.md) inclui ajustes de fetch/chunks e atualiza Core/autolinking/fingerprint; não é apenas troca do número da raiz. [Router58.0.33](https://github.com/expo/expo/blob/sdk-58/packages/expo-router/CHANGELOG.md) corrige relançamento da Activity e roteamento, relevante para a matriz física. [Crypto58.0.9](https://github.com/expo/expo/blob/sdk-58/packages/expo-crypto/CHANGELOG.md) corrige saída AES-GCM em alguns aparelhos; [JestExpo58.0.16](https://github.com/expo/expo/blob/sdk-58/packages/jest-expo/CHANGELOG.md) acrescenta mock de consentimento ExpoObserve. Nenhuma dessas notas demonstrou um bloqueio de compilação do build atual. Sem toolchain/aparelho e sem regressões online disponíveis, não se aplicou atualização especulativa; alinhamento permanece gate, sem downgrade/override/audit fix.
+
+`npm.cmd audit --json` e `npm.cmd audit --omit=dev --json` repetidos: **22/20 moderados**, zero altos/críticos. Mesmas origens glob (`>=9 <=14.0.1`) e minimatch (`>=7 <11.0.1`), descritas no [plano de staging](staging-plan.md#auditoria-de-dependências-da-6a). Não são 22 falhas independentes nem uma prova de inclusão no Hermes. JSONs ignorados em `.artifacts/stage6a1-refresh/`; dependências e lock mantidos.
+
+### Regressões e checkpoint de continuidade
+
+| Comando/verificação nesta retomada | Resultado |
+| --- | --- |
+| `typecheck`, `backend:typecheck`, `lint` | Aprovados |
+| `npm.cmd test -- --silent` | 208 testes / 32 suítes aprovados |
+| `npm.cmd run backend:test` | 5 aprovados; primeira tentativa bloqueada por `uv_os_get_passwd` na sandbox, repetição autorizada passou |
+| `npm.cmd run mobile:test` | 31 aprovados, incluindo4 novos |
+| `node --check scripts/auth-local.mjs`, `git diff --check` | Aprovados |
+| `npm.cmd run backend:build` | Aprovado; primeira tentativa esbuild sem acesso a diretório ancestral na sandbox, repetição autorizada passou |
+| `npm.cmd run build:web` | Aprovado; build estável com API127.0.0.1:8090, sem reexportar `dist` durante Playwright |
+| Export Hermes Android/iOS | Aprovado; dois bundles `.hbc`, 1641/1773 módulos, sem APK/IPA |
+| Prebuild Android isolado `--no-install` | Aprovado; sem Gradle/APK |
+| `npm.cmd run test:e2e` / Edge158 | **52 aprovados, 60 skipped, zero falhas**, 6,7min, exit0; os60 dependem das integrações Supabase não disponíveis |
+| PostgreSQL/Auth/Realtime | Bloqueados pelo daemon desligado e isolamento sem nova prova; não reexecutados |
+| Expo online / npm audit | Divergências e avisos descritos acima |
+| S25, autenticação/multiplayer Android | Não executados; toolchain ausente e indisponibilidade física confirmada |
+
+Comandos de empacotamento: API pública definida somente na sessão, `npx.cmd expo export --platform android --platform ios --output-dir .artifacts/stage6a1-refresh/native` e `npx.cmd expo prebuild --platform android --no-install` na cópia isolada. O primeiro lançamento do prebuild não chegou a criar processo porque a cópia ainda estava sendo preparada; repetido sequencialmente com sucesso. A primeira tentativa de export nativo não produziu artefatos concluídos; repetição autorizada concluiu com exit0. Não houve download de SDK/JDK, EAS, publicação de binário ou substituição de `.env.local`.
+
+Playwright usou `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` para o Edge existente e somente o preview `127.0.0.1:8081`; nenhum backend foi aberto. Depois do último caso, o runner aguardou seu preview em vez de encerrá-lo. A parada PowerShell não foi confirmada; `taskkill` por PID exato, após conferir nome/comando e vínculo de pai com este runner, encerrou **somente esse preview** e liberou o resumo/exit0. Não houve parada de outros processos/projetos. Os60 skipped permanecem pendências de Auth/cloud/convites/Realtime nas quatro larguras, sem expectativas relaxadas ou testes removidos.
+
+Busca em memória pelos valores privados locais conhecidos (pepper, componente privado da chave e DSNs locais quando presentes) em **316 arquivos** rastreados/exportados/Android gerados: zero ocorrências; valores omitidos. Isso não constitui auditoria completa nem inspeção de um APK inexistente. Datas de modificação de `.env.local`, signing_keys e pepper permanecem anteriores à retomada.
+
+Arquivos alterados nesta retomada: `scripts/auth-local.mjs`, `scripts/local-network.mjs`, `scripts/local-network.test.mjs`, `README.md` e este documento. README agora aponta ao roteiro USB e ao bloqueio LAN. O plano de staging não mudou. A tentativa de commit seletivo `fix(dev): stop incomplete local stacks after final checks` foi recusada por **Author identity unknown**; nenhuma identidade foi configurada/inventada, conforme a instrução do usuário. Nenhum commit novo criado; os cinco arquivos ficam no stage seletivo, sem alterações fora dessa seleção. `main` continua em `07441c8`, igual ao remoto; árvore com esses cinco arquivos modificados, sem novos não rastreados. Conferência final: zero listeners nas cinco portas do projeto. Sem push/amend/reset/clean/deploy.
+
+Para retomar: resolver o binding Desktop com revisão dos demais projetos; iniciar apenas pelo guard; obter SDK/JDK e S25 autorizado; usar os três reverses e o roteiro de build abaixo; executar toda a matriz PC A/S25 B, incluindo PKCE e Realtime. Reexecutar as integrações de banco/Auth/Realtime e os112 E2E no caminho protegido. **6B continua sem entrada** até a prova física, resolução de compatibilidade Expo e autorizações externas/políticas previstas no plano. Os registros de 29/11 abaixo são históricos, não novas aprovações.
+
+## Checkpoint inicial — registro de 29/11/2026
 
 `main` limpa em `81ff875`, sete commits da 6A à frente do remoto. Status, branch, últimos 30 commits, diffs normal/cached e arquivos não rastreados foram consultados antes das edições. `git ls-remote origin refs/heads/main` confirmou `2d69ea4`; os sete commits anteriores continuam locais e foram preservados. README, 6A, staging, 5E, Expo/EAS, exemplos públicos, Supabase e scripts locais foram inspecionados.
 

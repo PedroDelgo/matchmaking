@@ -9,6 +9,7 @@ import {
   prepareLoopbackNetwork,
   verifyLoopbackPublishing,
   assertLoopbackBindings,
+  withLocalStartupCleanup,
   LOOPBACK_NETWORK,
 } from "./local-network.mjs";
 
@@ -163,53 +164,43 @@ try {
     const start = mode === "database"
       ? ["db", "start", "--network-id", LOOPBACK_NETWORK]
       : ["start", "--exclude", excluded, "--network-id", LOOPBACK_NETWORK];
-    process.stdout.write(
-      "Starting local services on the dedicated loopback bridge; existing database volume is preserved.\n",
-    );
-    try {
+    await withLocalStartupCleanup(async () => {
+      process.stdout.write(
+        "Starting local services on the dedicated loopback bridge; existing database volume is preserved.\n",
+      );
       run(cli, start, process.env, true);
       assertLoopbackBindings({ requireServices: false });
-    } catch (error) {
-      // Only this fixed project, with the CLI's default data-preserving backup.
-      // Stop even after a partial startup; never leave a failed binding check live.
-      run(cli, ["stop", "--project-id", "matchmaking"], process.env, true);
-      throw error;
-    }
-    let status = localStatus();
-    if (mode === "database") {
-      if (!status.DB_URL) throw new Error("Local PostgreSQL did not start.");
-      process.stdout.write("PostgreSQL: 127.0.0.1:54322 (loopback only).\n");
-      process.exit(0);
-    }
-    // CLI start may only report the existing DB when it was started with db start.
-    if (!status.API_URL) {
-      process.stdout.write(
-        "Restarting this project's stack with the default data-preserving stop.\n",
-      );
-      run(cli, ["stop", "--project-id", "matchmaking"], process.env, true);
-      prepareLoopbackNetwork();
-      verifyLoopbackPublishing();
-      try {
+      let status = localStatus();
+      if (mode === "database") {
+        if (!status.DB_URL) throw new Error("Local PostgreSQL did not start.");
+        process.stdout.write("PostgreSQL: 127.0.0.1:54322 (loopback only).\n");
+        return;
+      }
+      // CLI start may only report the existing DB when started with db start.
+      if (!status.API_URL) {
+        process.stdout.write(
+          "Restarting this project's stack with the default data-preserving stop.\n",
+        );
+        run(cli, ["stop", "--project-id", "matchmaking"], process.env, true);
+        prepareLoopbackNetwork();
+        verifyLoopbackPublishing();
         run(cli, start, process.env, true);
         assertLoopbackBindings();
-      } catch (error) {
-        run(cli, ["stop", "--project-id", "matchmaking"], process.env, true);
-        throw error;
+        status = localStatus();
       }
-      status = localStatus();
-    }
-    assertLoopbackBindings();
-    publicEnvironment(status);
-    const health = await fetch(`${status.API_URL}/auth/v1/health`, {
-      headers: { apikey: status.PUBLISHABLE_KEY },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!health.ok) throw new Error("Local Auth health check failed.");
-    run(cli, ["migration", "up", "--local"], process.env, true);
-    writePublicExample(status);
-    process.stdout.write(
-      `Auth/API: ${status.API_URL}\nMailpit: ${status.MAILPIT_URL}\n`,
-    );
+      assertLoopbackBindings();
+      publicEnvironment(status);
+      const health = await fetch(`${status.API_URL}/auth/v1/health`, {
+        headers: { apikey: status.PUBLISHABLE_KEY },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!health.ok) throw new Error("Local Auth health check failed.");
+      run(cli, ["migration", "up", "--local"], process.env, true);
+      writePublicExample(status);
+      process.stdout.write(
+        `Auth/API: ${status.API_URL}\nMailpit: ${status.MAILPIT_URL}\n`,
+      );
+    }, () => run(cli, ["stop", "--project-id", "matchmaking"], process.env, true));
   } else if (["test", "e2e", "db", "api", "realtime"].includes(mode)) {
     const status = localStatus();
     const publicEnv = publicEnvironment(status);

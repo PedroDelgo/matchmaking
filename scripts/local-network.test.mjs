@@ -5,6 +5,7 @@ import {
   LOOPBACK_NETWORK,
   prepareLoopbackNetwork,
   verifyLoopbackPublishing,
+  withLocalStartupCleanup,
 } from "./local-network.mjs";
 
 const safeNetwork = () => ({
@@ -263,4 +264,58 @@ test("probe startup failure cleans an exact leftover, while a foreign cleanup id
   assert.throws(() => verifyLoopbackPublishing(foreign), /cleanup refused an unverified/);
   assert.notEqual(foreign.remainingProbe(), null);
   assert(!foreign.calls.some(([, operation]) => operation === "rm"));
+});
+
+test("an incomplete stack rejected by the final service check triggers its data-preserving stop", async () => {
+  const containers = services().slice(0, 2);
+  const fixture = fakeDocker({ containers });
+  let stops = 0;
+  await assert.rejects(withLocalStartupCleanup(async () => {
+    assertLoopbackBindings({ ...fixture, requireServices: false });
+    // A status with an API URL can skip the DB-only restart path, but must
+    // still prove Mailpit and every required service before becoming ready.
+    await Promise.resolve();
+    assertLoopbackBindings(fixture);
+  }, () => { stops++; }), /must all prove active/);
+  assert.equal(stops, 1);
+});
+
+test("a binding becoming unsafe at the final check also triggers cleanup", async () => {
+  const containers = services();
+  const fixture = fakeDocker({ containers });
+  let stops = 0;
+  await assert.rejects(withLocalStartupCleanup(async () => {
+    assertLoopbackBindings({ ...fixture, requireServices: false });
+    containers[0].NetworkSettings.Ports["5432/tcp"].push({ HostIp: "::", HostPort: "54322" });
+    assertLoopbackBindings(fixture);
+  }, () => { stops++; }), /published project port/);
+  assert.equal(stops, 1);
+});
+
+test("startup, status and async health failures are preserved after cleanup; success stays running", async () => {
+  for (const message of ["Partial start failed", "Local PostgreSQL did not start", "Local Auth health check failed"]) {
+    const failure = new Error(message);
+    let stops = 0;
+    await assert.rejects(withLocalStartupCleanup(async () => {
+      await Promise.resolve();
+      throw failure;
+    }, async () => { stops++; }), (error) => error === failure);
+    assert.equal(stops, 1);
+  }
+  let stops = 0;
+  assert.equal(await withLocalStartupCleanup(() => "ready", () => { stops++; }), "ready");
+  assert.equal(stops, 0);
+});
+
+test("failed cleanup reports unconfirmed stop without echoing command output", async () => {
+  const failure = new Error("Sanitized startup failure");
+  const secret = "operator-sensitive-fixture";
+  await assert.rejects(withLocalStartupCleanup(() => { throw failure; }, () => {
+    throw new Error(secret);
+  }), (error) => {
+    assert.match(error.message, /stop of matchmaking could not be confirmed/);
+    assert(!error.message.includes(secret));
+    assert.equal(error.cause, failure);
+    return true;
+  });
 });

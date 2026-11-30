@@ -179,6 +179,25 @@ export function assertLoopbackBindings({ execute = docker, requireServices = tru
   return validateContainers(inspectProject(execute), network, requireServices);
 }
 
+// The caller enters only after the pre-start network/probe checks passed.
+// Keep every post-start check inside this boundary, including async health and
+// status validation: a failed final check must not leave a partial stack active.
+export async function withLocalStartupCleanup(start, stop) {
+  try {
+    return await start();
+  } catch (error) {
+    try {
+      await stop();
+    } catch {
+      throw new Error(
+        "Local startup failed and the data-preserving stop of matchmaking could not be confirmed. Keep device access blocked and inspect this project's services manually.",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
 // Prove the Docker runtime honors this network's default before publishing any
 // real service. The existing local Postgres image runs only sleep: no database,
 // credentials, volumes, image pull or listening socket. Docker Desktop behavior

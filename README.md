@@ -48,10 +48,12 @@ O preview local abre em `http://127.0.0.1:8081`. O servidor de preview serve a S
 ### Android
 
 ```powershell
-npm.cmd run android
+npm.cmd run mobile:setup -- --mode usb
 ```
 
-Esse script abre um destino Android disponível no Expo Go. Para o Galaxy S25 Ultra com Expo Go compatível com SDK 58, use `npx.cmd expo start --go --lan --clear`, computador e telefone na mesma rede, e escaneie o QR no Expo Go. A [preparação Android 6A](docs/stage-6a.md) inclui diagnóstico seguro, critérios de rede, Auth/Realtime, development build e matriz de homologação. `expo-dev-client` está instalado; o binário próprio exige SDK/JDK ou build hospedado autorizado. Não houve homologação em aparelho nesta entrega.
+O comando apenas inspeciona a configuração e pode recusar a prontidão até definir a URL pública da API na sessão; não inicia serviços nem consulta o aparelho. Para o primeiro teste no Galaxy S25 Ultra, siga a [validação Android 6A.1](docs/stage-6a-android-validation.md): o caminho recomendado é USB/ADB reverse de 8081/8090/54321, serviços e Metro em loopback, após comprovar o isolamento Docker. **LAN continua bloqueada** pela auditoria de rede/firewall; não iniciar os serviços do roteiro antigo em LAN antes de resolver esse gate. PostgreSQL e Mailpit ficam fora do acesso do telefone.
+
+`android` conserva o destino Expo Go; `android:build:local` compila/instala o development build quando SDK/JDK e telefone autorizado estiverem disponíveis. `expo-dev-client` já está instalado, mas ainda não houve APK ou homologação física. A [preparação 6A](docs/stage-6a.md) permanece como registro histórico; o roteiro USB atualizado distingue Expo Go, aplicativo instalado e callbacks PKCE.
 
 ### iOS
 

@@ -4,6 +4,8 @@ Transforme qualquer disputa entre amigos em um campeonato memorável.
 
 Campeonatos **neste dispositivo**, sem conta e offline, ou **na nuvem**, vinculados à conta: **Início → Criar → Sala → Sortear → Chaveamento → Resultados → Campeão**. A Home reúne as duas origens. A importação cria uma cópia somente após revisão e confirmação; o original local permanece intacto. Nesta entrega, Auth, API e PostgreSQL foram executados apenas no computador de desenvolvimento: não existe serviço publicado na internet.
 
+A [Fase 1 da evolução 6A.4](docs/stage-6a-product-evolution.md) entrega participantes em rascunho com confirmação em lote, início atômico opcional e placar provisório separado do confirmado. O fluxo HTTP controlado caiu de 27 para 6 chamadas (5 com início atômico); Auth/Realtime/convites ficam fora desse recorte. Validação automatizada aprovada; homologação física desta mudança, redesign, navegação flutuante e novas animações permanecem pendentes.
+
 ## Tecnologias
 
 - Expo SDK 58, React Native 0.88.1, React 19.3 e React Native Web.
@@ -66,7 +68,7 @@ O simulador exige macOS e Xcode. No Windows, use `npm.cmd start` e um iPhone com
 ## Como testar uma disputa
 
 1. Crie um campeonato em três etapas. Mata-mata oferece 4, 8 ou 16 vagas.
-2. Adicione participantes por nome. “Eu também vou jogar” vincula explicitamente o perfil local.
+2. Adicione participantes por nome. Na nuvem, confirme o lote em “Confirmar participantes” ou ao sortear; fechar/recarregar antes da confirmação perde esse rascunho de tela. “Eu também vou jogar” vincula explicitamente o perfil local.
 3. Opcionalmente, utilize “Preencher com participantes de exemplo”, identificado como demonstração.
 4. Complete a sala e sorteie os confrontos. O sorteio é salvo antes da animação, que pode ser pulada.
 5. Toque nos confrontos e registre os placares. Um empate exige a escolha explícita de quem venceu o desempate segundo a regra da modalidade.

@@ -1,5 +1,11 @@
 # Etapas 6A.1/6A.2 — ambiente local e validação Android
 
+## 6A.4 — performance: nova homologação pendente em 30/11/2026
+
+A [entrega da Fase 1](stage-6a-product-evolution.md) acrescenta checkpoint de participantes, snapshot confirmado sem refetch obrigatório e placar provisório com rollback. Jest, PostgreSQL/Auth, web e bundles Hermes Android/iOS passaram conforme o relatório. ADB retornou **zero dispositivos**, inclusive na sonda fora do sandbox. Não houve instalação, abertura física, medição de FPS ou teste TalkBack nesta intervenção. Os resultados físicos das seções anteriores continuam históricos e não homologam essas mudanças.
+
+Ao retomar no S25: conferir inicialização/Worklets; criar torneio local e na nuvem; incluir quatro nomes observando “no rascunho”; confirmar o lote (ou sortear diretamente); registrar resultados com conexão lenta/perdida; conferir retorno ao estado oficial e retry sem duplicação; repetir com duas sessões e reconexão. Medir GET/POST reais incluindo Realtime/convites separadamente do budget controlado do relatório. Validar teclado, voltar do Android e edição ainda não confirmada. `metro.config.js`, APK, dependências, Docker, firewall e encaminhamentos não foram alterados nesta entrega.
+
 ## Carregamento e reload USB — retomada de 30/11/2026
 
 **Resultado:** o S25 chegou à Home em três aberturas a frio e dois reloads pelo Metro, com navegação Início → Torneios → Perfil → Início aprovada. A sessão permaneceu com ADB autorizado e os três reverses presentes entre 13:52 e 13:57 (America/Sao_Paulo). Não foi necessária nova alteração de runtime ou APK; `metro.config.js`/`fbce7ac` foram preservados.

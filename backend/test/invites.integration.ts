@@ -225,7 +225,7 @@ test("active invitations stay manageable even behind more than one hundred revok
   );
   const list = await invites.list(s.owner, s.tournamentId, "invites");
   assert.equal(list.items.length, 100);
-  assert.ok("id" in list.items[0] && list.items[0].id===i.id);
+  assert.ok("id" in list.items[0] && list.items[0].id === i.id);
 });
 
 test("bounded member administration remains complete at the explicit 200-access MVP limit", async () => {
@@ -377,6 +377,97 @@ test("last competitive vacancy is serialized across different invitations withou
   assert.equal(c.members, 1);
   assert.equal(c.uses, 1);
 });
+
+test(
+  "atomic checkpoint start and invitation admission serialize in both lock orders",
+  { timeout: 10000 },
+  async () => {
+    for (const startFirst of [true, false]) {
+      const s = await setup(),
+        i = await issue(s),
+        guest = await actor(true);
+      let entered!: () => void, release!: () => void;
+      const reached = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const afterSave = async () => {
+        entered();
+        await gate;
+      };
+      const checkpoint = {
+        commandId: randomUUID(),
+        commandVersion: 1,
+        tournamentId: s.tournamentId,
+        expectedRevision: 1,
+        type: "checkpoint_participants",
+        payload: {
+          additions: ["Ana", "Bia", "Caio", "Davi"],
+          removals: [],
+          start: true,
+        },
+      };
+      const first = startFirst
+        ? createCommandService(pool, { afterSave })(s.owner, checkpoint)
+        : createInviteService(pool, { ...options, afterSave }).accept(
+            guest,
+            acceptance(i.token),
+            "checkpoint-join-first",
+          );
+      await reached;
+      const waiting = startFirst
+        ? invites.accept(guest, acceptance(i.token), "checkpoint-start-first")
+        : execute(s.owner, checkpoint);
+      const rejected = assert.rejects(
+        waiting,
+        error(startFirst ? "TOURNAMENT_STARTED" : "REVISION_CONFLICT"),
+      );
+      let observed = false;
+      try {
+        for (let n = 0; n < 100; n++) {
+          const {
+            rows: [row],
+          } = await admin.query(
+            "select exists(select 1 from pg_stat_activity where datname=current_database() and application_name='matchmaking-5d-proof' and wait_event_type='Lock' and cardinality(pg_blocking_pids(pid))>0) as waiting",
+          );
+          if (row.waiting) {
+            observed = true;
+            break;
+          }
+          await delay(5);
+        }
+      } finally {
+        release();
+      }
+      await first;
+      await rejected;
+      assert.ok(
+        observed,
+        "Competing operation must wait for the aggregate lock",
+      );
+      const final = await cloud.detail(s.owner, s.tournamentId),
+        c = await counts(s.tournamentId);
+      assert.equal(final.revision, 2);
+      assert.equal(final.tournament.status, startFirst ? "active" : "draft");
+      assert.equal(final.tournament.matches.length, startFirst ? 3 : 0);
+      assert.equal(c.players, startFirst ? 4 : 1);
+      assert.equal(c.members, startFirst ? 0 : 1);
+      assert.equal(c.uses, startFirst ? 0 : 1);
+      if (!startFirst) {
+        assert.equal(final.tournament.participants[0].displayName, "Rival");
+        const {
+          rows: [receipt],
+        } = await admin.query(
+          "select count(*)::int as n from matchmaking_private.command_receipts where command_id=$1",
+          [checkpoint.commandId],
+        );
+        assert.equal(receipt.n, 0);
+      }
+    }
+  },
+);
 
 test("last invitation use, simultaneous repeated identity and independent tournaments remain correct", async () => {
   const s = await setup(),

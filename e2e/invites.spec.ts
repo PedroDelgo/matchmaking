@@ -496,6 +496,8 @@ test.describe("Convites reais, QR e entrada autorizada", () => {
       await expect(text(page, "3/4 confirmados")).toBeVisible();
       await field(page, "Nome ou apelido").fill("Quarto jogador");
       await button(page, "Adicionar").click();
+      await expect(text(page, "4/4 no rascunho")).toBeVisible();
+      await button(page, "Confirmar participantes").click();
       await expect(text(page, "4/4 confirmados")).toBeVisible();
       await button(page, "Sortear confrontos").click();
       await expect(text(page, "O caminho até o troféu")).toBeVisible();

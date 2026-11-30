@@ -15,6 +15,7 @@ export function useParticipantDraft(source: ReturnType<typeof useTournament>) {
   const scope = `${source.client?.apiUrl}|${source.client?.userId}|${source.id}`;
   const [draft, setDraft] = useState<Draft | null>(null);
   const current = useRef<Draft | null>(null);
+  const sequence = useRef(0);
   const active = draft?.scope === scope ? draft : null;
   const deltas = (d: Draft) => ({
     additions: d.value.participants
@@ -68,13 +69,26 @@ export function useParticipantDraft(source: ReturnType<typeof useTournament>) {
     reset,
     async add(name: string, profileId?: string) {
       if (!source.cloud) return source.add(name, profileId);
-      edit((t) => addParticipant(t, name));
+      edit((t) => {
+        const next = addParticipant(t, name);
+        let id: string;
+        do {
+          id = `draft-${source.id}-${++sequence.current}`;
+        } while (
+          t.participants.some((p) => p.id === id) ||
+          source.tournament!.participants.some((p) => p.id === id)
+        );
+        next.participants[next.participants.length - 1].id = id;
+        return next;
+      });
     },
     async remove(id: string) {
       if (!source.cloud) return source.remove(id);
       edit((t) => removeParticipant(t, id));
     },
     async confirm(start = false) {
+      if (source.cloud && !source.canManage)
+        throw new Error("Somente o organizador pode confirmar participantes.");
       const d = current.current?.scope === scope ? current.current : null;
       if (!dirty || !d) return start ? source.start() : source.tournament!;
       if (stale)

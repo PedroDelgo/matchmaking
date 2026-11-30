@@ -17,8 +17,13 @@ export function useTournament(explicitId?: string) {
   );
   const detail = remote.details[id as keyof typeof remote.details];
   const tournament = cloud ? detail?.data?.tournament : local;
+  const optimistic = remote.optimistic?.[id];
   return {
     tournament,
+    preview:
+      cloud && optimistic?.baseRevision === detail?.data?.revision
+        ? optimistic?.tournament
+        : undefined,
     cloud,
     access: cloud ? detail?.data?.access : undefined,
     canManage: !cloud || detail?.data?.access?.role === "organizer",

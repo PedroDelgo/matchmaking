@@ -1,6 +1,6 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { View, TextInput, useWindowDimensions, Keyboard } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Shell } from "../components/Shell";
 import { Motion } from "../components/Motion";
 import {
@@ -107,7 +107,7 @@ export function MatchScreen() {
     ),
   );
   const source = useTournament(tournamentId ?? local?.id),
-    t = source.tournament;
+    t = source.preview ?? source.tournament;
   if (!t)
     return (
       <Shell>
@@ -154,6 +154,15 @@ function MatchContent({
     [saved, setSaved] = useState(false);
   const [editRevision, setEditRevision] = useState(source.revision);
   const { width, fontScale } = useWindowDimensions();
+  const focused = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      return () => {
+        focused.current = false;
+      };
+    }, []),
+  );
   const wide = width >= 700 && fontScale < 1.4,
     stacked = width < 360 || fontScale >= 1.4;
   if (!t || !m)
@@ -169,7 +178,8 @@ function MatchContent({
     );
   const p1 = t.participants.find((p) => p.id === m.participant1Id),
     p2 = t.participants.find((p) => p.id === m.participant2Id);
-  const locked = m.status === "completed" && !editing;
+  const provisional = !!source.preview;
+  const locked = provisional || (m.status === "completed" && !editing);
   const changedWhileEditing =
     source.cloud && !locked && editRevision !== source.revision;
   const isFinal =
@@ -248,6 +258,7 @@ function MatchContent({
       return;
     }
     submitting.current = true;
+    setConfirm(false);
     try {
       const updated = await source.score(
         m.id,
@@ -256,6 +267,7 @@ function MatchContent({
         Number(a) === Number(b) ? tie : undefined,
         editRevision,
       );
+      if (!focused.current) return;
       setConfirm(false);
       setEditing(false);
       setError("");
@@ -266,6 +278,7 @@ function MatchContent({
       )
         router.replace(source.href("champion"));
     } catch (e) {
+      if (!focused.current) return;
       setError((e as Error).message);
       setConfirm(false);
     } finally {
@@ -307,9 +320,11 @@ function MatchContent({
           eyebrow={`${t.name} / ${t.rounds[m.roundIndex]?.label}`}
           title={`Confronto ${m.positionIndex + 1}`}
           description={
-            locked
-              ? "Resultado registrado. Revise os números ou acompanhe a próxima rodada."
-              : "Aqui, cada ponto muda a história."
+            provisional
+              ? "Salvando resultado… Aguardando confirmação do servidor."
+              : locked
+                ? "Resultado registrado. Revise os números ou acompanhe a próxima rodada."
+                : "Aqui, cada ponto muda a história."
           }
         />
         {isFinal ? (
@@ -329,11 +344,13 @@ function MatchContent({
               }}
             >
               <Text variant="label" color={colors.primary}>
-                {locked
-                  ? "Decisão encerrada"
-                  : p1 && p2
-                    ? "Vale o título"
-                    : "A decisão está chegando"}
+                {provisional
+                  ? "Resultado em confirmação"
+                  : locked
+                    ? "Decisão encerrada"
+                    : p1 && p2
+                      ? "Vale o título"
+                      : "A decisão está chegando"}
               </Text>
               <Text
                 variant="display"
@@ -368,11 +385,13 @@ function MatchContent({
                 </Text>
               </View>
               <Text variant="caption" color={colors.inverseMuted}>
-                {locked
-                  ? "A decisão está registrada. A revisão do resultado continua disponível abaixo."
-                  : p1 && p2
-                    ? "Os finalistas estão definidos. Registre o placar para decidir o campeão."
-                    : "Os vencedores das semifinais ocuparão estes lugares."}
+                {provisional
+                  ? "Aguarde a confirmação do servidor antes de celebrar o resultado."
+                  : locked
+                    ? "A decisão está registrada. A revisão do resultado continua disponível abaixo."
+                    : p1 && p2
+                      ? "Os finalistas estão definidos. Registre o placar para decidir o campeão."
+                      : "Os vencedores das semifinais ocuparão estes lugares."}
               </Text>
             </Panel>
           </Motion>
@@ -510,7 +529,7 @@ function MatchContent({
                   </View>
                 </View>
               )}
-              {locked ? (
+              {locked && !provisional ? (
                 <Motion
                   key={`${m.winnerId}-${m.score1}-${m.score2}`}
                   preset="transition"
@@ -528,7 +547,7 @@ function MatchContent({
                   message="Resultado salvo. O chaveamento e as estatísticas foram atualizados."
                 />
               )}
-              {locked ? (
+              {locked && !provisional ? (
                 <View style={{ gap: 12 }}>
                   <Button
                     label="Continuar no chaveamento"
@@ -538,6 +557,7 @@ function MatchContent({
                   <Button
                     label="Corrigir resultado"
                     variant="outline"
+                    disabled={source.busy || source.pending}
                     onPress={() => {
                       setEditRevision(source.revision);
                       setA(String(m.score1));
@@ -556,7 +576,9 @@ function MatchContent({
                 <>
                   <Button
                     label="Confirmar resultado"
-                    disabled={source.busy || changedWhileEditing}
+                    disabled={
+                      source.busy || source.pending || changedWhileEditing
+                    }
                     icon="checkmark"
                     onPress={() => {
                       const e = validate();
@@ -570,6 +592,7 @@ function MatchContent({
                   {editing && (
                     <Button
                       label="Cancelar edição"
+                      disabled={source.busy || source.pending}
                       variant="ghost"
                       onPress={() => {
                         setEditing(false);

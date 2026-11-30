@@ -1,4 +1,5 @@
 import type { Tournament, CreateTournamentInput } from "../domain/types";
+import { recordResult } from "../engine/tournament";
 import {
   canonicalSnapshot,
   canonicalJson,
@@ -80,7 +81,13 @@ export type TournamentSummary = {
   updatedAt: string;
 };
 type Detail = { data?: RemoteSnapshot; status: RemoteStatus; error?: string };
+type OptimisticResult = {
+  tournament: Tournament;
+  baseRevision: number;
+  matchId: string;
+};
 type State = {
+  optimistic?: Record<string, OptimisticResult>;
   items: TournamentSummary[];
   nextCursor: string | null;
   status: RemoteStatus;
@@ -254,7 +261,10 @@ export class RemoteTournaments {
   invalidateAccess(id: string) {
     this.accessGeneration.set(id, (this.accessGeneration.get(id) ?? 0) + 1);
     this.listGeneration++;
+    const optimistic = { ...this.state.optimistic };
+    delete optimistic[id];
     this.publish({
+      optimistic,
       items: this.state.items.filter((item) => item.tournamentId !== id),
       details: {
         ...this.state.details,
@@ -610,7 +620,9 @@ export class RemoteTournaments {
         const f = this.failure(e);
         this.publish({
           ...f,
-          ...(f.status === "unauthorized" ? { items: [], details: {} } : {}),
+          ...(f.status === "unauthorized"
+            ? { items: [], details: {}, optimistic: {} }
+            : {}),
         });
       }
     });
@@ -712,7 +724,7 @@ export class RemoteTournaments {
       participantCount: t.participants.length,
       completedMatches: t.matches.filter((m) => m.status === "completed")
         .length,
-      totalMatches: t.matches.length,
+      totalMatches: t.capacity - 1,
       champion: t.participants.find((p) => p.id === t.championId)?.displayName,
       createdAt: t.createdAt,
       updatedAt: r.updatedAt ?? previousSummary?.updatedAt ?? t.createdAt,
@@ -739,11 +751,22 @@ export class RemoteTournaments {
     options: { keepConfirmed?: boolean; newCopy?: boolean } = {},
   ): Promise<RemoteSnapshot> {
     if (this.state.busy) throw new RemoteError("PENDING_OPERATION");
+    const resourceId = key.startsWith("mutation:")
+      ? key.slice("mutation:".length)
+      : undefined;
+    const generation = resourceId
+      ? (this.accessGeneration.get(resourceId) ?? 0)
+      : 0;
     this.publish({ busy: true });
     let sentId: string | undefined;
     try {
       const e = await this.journal.prepare(key, intent, payload, options);
       sentId = e.id;
+      if (
+        resourceId &&
+        generation !== (this.accessGeneration.get(resourceId) ?? 0)
+      )
+        throw new RemoteError("FORBIDDEN", 403);
       this.publish({
         pending: {
           ...this.state.pending,
@@ -761,6 +784,7 @@ export class RemoteTournaments {
           ) ||
           !Number.isSafeInteger(r.revision) ||
           r.revision < 0 ||
+          (resourceId !== undefined && r.tournamentId !== resourceId) ||
           (r.syncSequence !== undefined &&
             (!Number.isSafeInteger(r.syncSequence) || r.syncSequence < 0))
         )
@@ -929,8 +953,52 @@ export class RemoteTournaments {
   ) {
     const current = this.state.details[id]?.data;
     if (!current) throw new RemoteError("INVALID_SNAPSHOT");
+    if (this.state.busy) throw new RemoteError("PENDING_OPERATION");
+    const accessGeneration = this.accessGeneration.get(id) ?? 0;
+    let preview: OptimisticResult | undefined;
+    if (
+      ["record_result", "correct_result"].includes(type) &&
+      current.access?.role === "organizer" &&
+      !this.state.pending[id] &&
+      (expectedRevision === undefined || expectedRevision === current.revision)
+    ) {
+      const p = payload as {
+        matchId: string;
+        score1: number;
+        score2: number;
+        tieBreakWinnerId?: string;
+      };
+      const match = current.tournament.matches.find((m) => m.id === p?.matchId);
+      if (
+        match &&
+        (type === "correct_result"
+          ? match.status === "completed"
+          : match.status === "ready")
+      ) {
+        try {
+          preview = {
+            tournament: recordResult(
+              current.tournament,
+              p.matchId,
+              p.score1,
+              p.score2,
+              p.tieBreakWinnerId,
+            ),
+            baseRevision: current.revision,
+            matchId: p.matchId,
+          };
+          this.publish({
+            optimistic: { ...this.state.optimistic, [id]: preview },
+          });
+        } catch {
+          /* Invalid input still goes through the authoritative parser. */
+        }
+      }
+    }
     const key = `mutation:${id}`;
     try {
+      if (accessGeneration !== (this.accessGeneration.get(id) ?? 0))
+        throw new RemoteError("FORBIDDEN", 403);
       return await this.operation(
         key,
         canonicalJson({ type, payload }),
@@ -944,6 +1012,7 @@ export class RemoteTournaments {
         "/commands",
       );
     } catch (e) {
+      if (accessGeneration !== (this.accessGeneration.get(id) ?? 0)) throw e;
       if (e instanceof RemoteError && e.code === "REVISION_CONFLICT") {
         const entry = await this.journal.prepare(
           key,
@@ -964,8 +1033,26 @@ export class RemoteTournaments {
             },
           },
         });
+      } else if (
+        e instanceof RemoteError &&
+        [401, 403, 404].includes(e.status)
+      ) {
+        this.invalidateAccess(id);
+      } else {
+        this.publish({
+          details: {
+            ...this.state.details,
+            [id]: { ...this.state.details[id], ...this.failure(e) },
+          },
+        });
       }
       throw e;
+    } finally {
+      if (preview && this.state.optimistic?.[id] === preview) {
+        const optimistic = { ...this.state.optimistic };
+        delete optimistic[id];
+        this.publish({ optimistic });
+      }
     }
   }
   async retryPending(id: string) {

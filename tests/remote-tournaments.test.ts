@@ -51,6 +51,126 @@ const deferred = <T>() => {
   return { resolve, promise };
 };
 
+test.each(["success", "offline", "conflict", "rejected"])(
+  "placar otimista separado do confirmado: %s",
+  async (mode) => {
+    const { journal } = setup(`optimistic-${mode}`);
+    const barrier = deferred<boolean>();
+    const original = tournamentFixture("active");
+    const match = original.matches[0];
+    const updated = recordResult(original, match.id, 4, 1);
+    const snapshot = (tournament = original, revision = 1) => ({
+      tournamentId: id,
+      revision,
+      syncSequence: revision,
+      access: { role: "organizer" },
+      tournament,
+    });
+    const request = jest.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method !== "POST") return response(snapshot());
+      await barrier.promise;
+      if (mode === "offline") throw new Error("connection lost");
+      if (mode === "conflict")
+        return response({ error: "REVISION_CONFLICT" }, 409);
+      if (mode === "rejected")
+        return response({ error: "INVALID_DOMAIN_COMMAND" }, 422);
+      return response(snapshot(updated, 2));
+    });
+    const client = new RemoteTournaments(
+      "http://127.0.0.1:8090",
+      user,
+      () => "token",
+      request,
+      journal,
+    );
+    await client.detail(id);
+    const outcome = client
+      .mutate(
+        id,
+        "record_result",
+        { matchId: match.id, score1: 4, score2: 1 },
+        1,
+      )
+      .then(
+        (value) => value,
+        (error) => error,
+      );
+    expect(
+      client.getSnapshot().optimistic?.[id]?.tournament.matches[0].score1,
+    ).toBe(4);
+    expect(
+      client.getSnapshot().details[id].data?.tournament.matches[0].score1,
+    ).toBeNull();
+    expect(client.getSnapshot().details[id].data?.revision).toBe(1);
+    expect(client.getSnapshot().busy).toBe(true);
+    barrier.resolve(true);
+    const result = await outcome;
+    expect(client.getSnapshot().optimistic?.[id]).toBeUndefined();
+    if (mode === "success") {
+      expect(result.tournament).toEqual(updated);
+      expect(client.getSnapshot().details[id].data?.revision).toBe(2);
+      expect(request).toHaveBeenCalledTimes(2);
+    } else {
+      expect(result).toBeInstanceOf(Error);
+      expect(client.getSnapshot().details[id].data?.tournament).toEqual(
+        original,
+      );
+      expect(client.getSnapshot().pending[id]).toBe(mode === "offline");
+    }
+    client.dispose();
+  },
+);
+
+test("POST atrasado não sobrescreve GET mais recente e revogação retira projeção imediatamente", async () => {
+  const { journal } = setup("optimistic-order");
+  const delayed = deferred<Response>();
+  const original = tournamentFixture("active");
+  const first = recordResult(original, original.matches[0].id, 3, 1);
+  const newer = recordResult(first, first.matches[1].id, 1, 5);
+  let reads = 0;
+  const snapshot = (tournament: typeof original, revision: number) => ({
+    tournamentId: id,
+    tournament,
+    revision,
+    syncSequence: revision,
+    access: { role: "organizer" },
+  });
+  const client = new RemoteTournaments(
+    "http://127.0.0.1:8090",
+    user,
+    () => "token",
+    jest.fn(async (_url: unknown, init?: RequestInit) =>
+      init?.method === "POST"
+        ? delayed.promise
+        : response(++reads === 1 ? snapshot(original, 1) : snapshot(newer, 3)),
+    ),
+    journal,
+  );
+  await client.detail(id);
+  const saving = client.mutate(id, "record_result", {
+    matchId: original.matches[0].id,
+    score1: 3,
+    score2: 1,
+  });
+  await client.detail(id, true);
+  delayed.resolve(response(snapshot(first, 2)));
+  expect((await saving).revision).toBe(3);
+  expect(client.getSnapshot().details[id].data?.tournament).toEqual(newer);
+  const denied = client
+    .mutate(id, "record_result", {
+      matchId: newer.matches[2].id,
+      score1: 3,
+      score2: 1,
+    })
+    .catch((e) => e);
+  expect(client.getSnapshot().optimistic?.[id]).toBeDefined();
+  client.invalidateAccess(id);
+  expect(client.getSnapshot().optimistic?.[id]).toBeUndefined();
+  await denied;
+  expect(client.getSnapshot().details[id].data).toBeUndefined();
+  client.dispose();
+});
+
 test("GET com 401 do token anterior usa a sessão renovada uma única vez antes de publicar", async () => {
   const { journal } = setup("token-race");
   const old = deferred<Response>();

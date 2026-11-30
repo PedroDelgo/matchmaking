@@ -14,7 +14,12 @@ export function RemoteTournamentNotice({
   return (
     <View style={{ gap: 12, marginBottom: 20 }}>
       <Text variant="label">
-        Na nuvem{source.tournament ? ` · revisão confirmada` : ""}
+        Na nuvem
+        {source.preview
+          ? " · resultado provisório"
+          : source.tournament
+            ? " · revisão confirmada"
+            : ""}
       </Text>
       <View
         style={{
@@ -63,11 +68,21 @@ export function RemoteTournamentNotice({
           }}
         />
       ) : null}
-      {source.busy ? <Text>Confirmando no servidor…</Text> : null}
+      <Text accessibilityLiveRegion="polite" variant="caption">
+        {source.busy
+          ? "Salvando…"
+          : source.pending
+            ? "Conferência pendente"
+            : source.status === "offline"
+              ? "Sem conexão"
+              : source.tournament && source.status === "success"
+                ? "Salvo"
+                : ""}
+      </Text>
       {retryError ? <Notice tone="error" message={retryError} /> : null}
-      {source.pending ? (
+      {source.pending && !source.busy ? (
         <>
-          <Notice message="Há uma tentativa sem confirmação neste aparelho. Repita a tentativa para conferir o resultado original antes de enviar outra alteração." />
+          <Notice message="Há uma tentativa pendente de conferência neste aparelho. Repita a tentativa para conferir o resultado original antes de enviar outra alteração." />
           <Button
             label="Repetir tentativa pendente"
             variant="outline"

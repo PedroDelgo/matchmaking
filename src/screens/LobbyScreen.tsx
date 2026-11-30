@@ -371,7 +371,8 @@ export function LobbyScreen() {
                     source.busy ||
                     source.pending ||
                     roster.stale ||
-                    t.status !== "draft"
+                    t.status !== "draft" ||
+                    !source.canManage
                   }
                   onPress={async () => {
                     if (operationRef.current) return;

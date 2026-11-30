@@ -9,6 +9,7 @@ import {
 } from "../../src/features/tournaments/remote/client";
 import {
   addParticipant,
+  removeParticipant,
   startTournament,
 } from "../../src/features/tournaments/engine/tournament";
 import { tournamentFixture } from "../fixtures/tournaments";
@@ -31,6 +32,8 @@ beforeEach(() => {
   jest.mocked(useLocalSearchParams).mockReturnValue({ id, source: "cloud" });
   mutate = jest.fn(async (_id, _type, payload) => {
     let tournament = current.tournament!;
+    for (const id of payload.removals)
+      tournament = removeParticipant(tournament, id);
     for (const name of payload.additions)
       tournament = addParticipant(tournament, name);
     if (payload.start) tournament = startTournament(tournament, () => 0.999);
@@ -38,6 +41,7 @@ beforeEach(() => {
     return { tournament, revision: current.revision };
   });
   current = {
+    preview: undefined,
     tournament: tournamentFixture("draft", id),
     cloud: true,
     id,
@@ -163,4 +167,31 @@ test("adicionar e remover um nome do rascunho não envia comando nem perde a lis
   expect(
     ui.queryByRole("button", { name: "Confirmar participantes" }),
   ).toBeNull();
+});
+
+test("substituição de participante importado não reutiliza sua identidade no rascunho", async () => {
+  current = {
+    ...current,
+    tournament: addParticipant(current.tournament!, "Original"),
+  };
+  const previousId = current.tournament!.participants[0].id;
+  const ui = await render(<LobbyScreen />);
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Remover Original, jogador 1" }),
+  );
+  await fireEvent.press(ui.getByRole("button", { name: "Remover" }));
+  await add(ui, "Substituto");
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Confirmar participantes" }),
+  );
+  expect(mutate).toHaveBeenCalledWith(
+    id,
+    "checkpoint_participants",
+    {
+      additions: ["Substituto"],
+      removals: [previousId],
+      start: false,
+    },
+    10,
+  );
 });

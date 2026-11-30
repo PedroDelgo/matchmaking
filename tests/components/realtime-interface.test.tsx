@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { MatchScreen } from "../../src/screens/MatchScreen";
 import { ChampionScreen } from "../../src/screens/ChampionScreen";
 import { InviteManager } from "../../src/components/InviteManager";
@@ -53,6 +53,7 @@ function source(
 ): Source {
   return {
     tournament,
+    preview: undefined,
     id: cup,
     cloud: true,
     client: identity,
@@ -158,6 +159,44 @@ test.each([false, true])(
     await ui.unmount();
   },
 );
+
+test("final mostra placar provisório e só navega para campeão após confirmação", async () => {
+  let t = tournamentFixture("active", cup);
+  for (const match of t.matches.filter((m) => m.roundIndex === 0))
+    t = recordResult(t, match.id, 3, 1);
+  const final = t.matches.find((m) => m.nextMatchId === null)!;
+  const updated = recordResult(t, final.id, 4, 1);
+  let current = source(t);
+  jest.mocked(useTournament).mockImplementation(() => current);
+  jest
+    .mocked(useLocalSearchParams)
+    .mockReturnValue({ id: final.id, tournamentId: cup, source: "cloud" });
+  const ui = await render(<MatchScreen />);
+  const scores = ui.getAllByLabelText(/^Placar de /);
+  await fireEvent.changeText(scores[0], "4");
+  await fireEvent.changeText(scores[1], "1");
+  current.score = jest.fn(async () => {
+    current = { ...current, preview: updated, busy: true, pending: true };
+    await ui.rerender(<MatchScreen />);
+    expect(ui.getByText("Na nuvem · resultado provisório")).toBeTruthy();
+    expect(ui.getByText("Salvando…")).toBeTruthy();
+    expect(ui.queryByText(/venceu\./)).toBeNull();
+    expect(
+      ui.queryByRole("button", { name: "Continuar no chaveamento" }),
+    ).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+    current = source(updated, 11);
+    await ui.rerender(<MatchScreen />);
+    return updated;
+  });
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Confirmar resultado" }),
+  );
+  await fireEvent.press(ui.getByRole("button", { name: "Salvar resultado" }));
+  expect(router.replace).toHaveBeenCalledWith(
+    `/tournament/${cup}/champion?source=cloud`,
+  );
+});
 
 test("revalidação Auth da mesma conta não repete confetes; correção real da final apresenta novo campeão", async () => {
   jest.useFakeTimers();

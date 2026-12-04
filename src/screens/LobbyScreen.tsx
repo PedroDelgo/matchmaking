@@ -60,7 +60,9 @@ export function LobbyScreen() {
     [drawing, setDrawing] = useState(false),
     [editingId, setEditingId] = useState<string | null>(null),
     [savingParticipants, setSavingParticipants] = useState(false);
-  const wide = useWindowDimensions().width >= tokens.breakpoints.desktop,
+  const { width } = useWindowDimensions();
+  const wide = width >= tokens.breakpoints.desktop,
+    compact = width < tokens.breakpoints.compact,
     { reduced, ready } = useMotionPreference();
   const drawingRef = useRef(false);
   useFocusEffect(
@@ -387,6 +389,7 @@ export function LobbyScreen() {
                     }
                     style={{
                       flexDirection: "row",
+                      flexWrap: compact ? "wrap" : "nowrap",
                       alignItems: "center",
                       gap: 12,
                       padding: 12,
@@ -440,7 +443,14 @@ export function LobbyScreen() {
                       )}
                     </View>
                     {p && t.status === "draft" && source.canManage && (
-                      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                          width: compact ? "100%" : undefined,
+                          justifyContent: "flex-end",
+                        }}
+                      >
                         {source.cloud && (
                           <Button
                             label="Editar"

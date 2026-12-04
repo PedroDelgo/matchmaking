@@ -93,8 +93,8 @@ export async function saveParticipants(
   for (const [i, p] of next.participants.entries()) {
     if (before.participants.some((n) => n.id === p.id))
       await client.query(
-        "update public.participants set position_index=$3 where tournament_id=$1 and domain_id=$2",
-        [id, p.id, i],
+        "update public.participants set position_index=$3,display_name=$4 where tournament_id=$1 and domain_id=$2",
+        [id, p.id, i, p.displayName],
       );
     else await insertParticipant(client, id, p, i);
   }

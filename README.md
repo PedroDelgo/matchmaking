@@ -309,3 +309,9 @@ A auditoria npm repetida na 6A.2 mantém 22 alertas moderados e nenhum alto/crí
 **Próximo passo:** executar a matriz S25/PC e registrar evidências; só então iniciar a 6B com autorização para serviços externos e teto de gastos. Persistência nativa, deep links, teclado e acessibilidade em aparelho continuam pendentes, assim como domínio/TLS, proteção contra abuso, carga/fan-out, retenção e restauração.
 
 Decisões visuais e referências: [docs/design-decisions.md](docs/design-decisions.md). O envio do código ao GitHub é separado da publicação do aplicativo. Nenhum deploy ou publicação em loja foi realizado.
+
+## Performance e checkpoints — Etapa 6A.4
+
+Na nuvem, adicionar, editar e remover participantes altera um rascunho da sala. Use **Confirmar participantes** para salvar o lote ou **Sortear confrontos** para confirmar e iniciar na mesma transação. Uma sala alterada por outra sessão exige revisão explícita antes do envio. O rascunho ainda não enviado fica na tela; tentativas enviadas e sem resposta continuam recuperáveis pelo journal.
+
+Placares mostram uma prévia imediata com **Resultado provisório / Salvando…**. A confirmação do servidor continua necessária para anunciar o resultado como salvo e abrir a celebração do campeão. O [acompanhamento 6A.4–6A.8](docs/stage-6a4-product-evolution.md) registra arquitetura, medições, testes, commits e as fases visuais/Android ainda pendentes.

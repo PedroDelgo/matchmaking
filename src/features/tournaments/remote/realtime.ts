@@ -40,6 +40,9 @@ type Entry = {
   timer?: ReturnType<typeof setTimeout>;
   retry?: ReturnType<typeof setTimeout>;
   failures: number;
+  pendingAccessSequence: number;
+  refreshAccess: boolean;
+  forceRead: boolean;
 };
 const accessDenied = (error: unknown) =>
   !!error &&
@@ -82,6 +85,9 @@ export class TournamentRealtime {
         dirty: false,
         loading: false,
         failures: 0,
+        pendingAccessSequence: 0,
+        refreshAccess: true,
+        forceRead: false,
         state: { status: "connecting", sequence: 0, accessSequence: 0 },
       };
       this.entries.set(id, entry);
@@ -118,7 +124,7 @@ export class TournamentRealtime {
         // token still has to pass the API before any private channel is opened.
         this.close(entry);
         void this.start(id, entry);
-      } else this.schedule(id, entry);
+      } else this.schedule(id, entry, 80, true);
     });
   }
   accepted(id: string, sequence = 0) {
@@ -128,8 +134,21 @@ export class TournamentRealtime {
     entry.state = {
       ...entry.state,
       sequence: Math.max(entry.state.sequence, sequence),
-      accessSequence: Math.max(entry.state.accessSequence, sequence),
+      accessSequence: Math.max(
+        entry.state.accessSequence,
+        entry.refreshAccess
+          ? sequence
+          : Math.min(sequence, entry.pendingAccessSequence),
+      ),
     };
+    entry.refreshAccess = false;
+    if (entry.snapshotSequence >= entry.state.sequence && !entry.forceRead) {
+      entry.dirty = false;
+      clearTimeout(entry.timer);
+      entry.timer = undefined;
+      if (entry.connected && !entry.loading)
+        entry.state = { ...entry.state, status: "connected" };
+    }
     this.publish(id, entry.state);
     if (entry.state.status === "access-ended" && this.active)
       void this.start(id, entry);
@@ -163,6 +182,7 @@ export class TournamentRealtime {
     entry.connected = false;
     entry.loading = false;
     entry.dirty = false;
+    entry.forceRead = false;
     stop?.();
   }
   private status(id: string, entry: Entry, status: SyncStatus) {
@@ -171,6 +191,7 @@ export class TournamentRealtime {
   }
   private async start(id: string, entry: Entry) {
     const generation = entry.generation;
+    entry.refreshAccess = true;
     this.status(
       id,
       entry,
@@ -195,7 +216,8 @@ export class TournamentRealtime {
             entry.connected = true;
             entry.failures = 0;
             // Close the read/subscribe gap, including on every SDK rejoin.
-            this.schedule(id, entry, 0);
+            entry.refreshAccess = true;
+            this.schedule(id, entry, 0, true);
           } else {
             this.close(entry);
             this.retry(id, entry);
@@ -255,6 +277,11 @@ export class TournamentRealtime {
       return;
     }
     if (signal.sequence <= entry.state.sequence) return;
+    if (signal.category === "access")
+      entry.pendingAccessSequence = Math.max(
+        entry.pendingAccessSequence,
+        signal.sequence,
+      );
     entry.state = {
       ...entry.state,
       status: "updating",
@@ -263,7 +290,8 @@ export class TournamentRealtime {
     this.publish(id, entry.state);
     this.schedule(id, entry);
   }
-  private schedule(id: string, entry: Entry, delay = 80) {
+  private schedule(id: string, entry: Entry, delay = 80, force = false) {
+    entry.forceRead ||= force;
     entry.dirty = true;
     if (entry.loading || entry.timer || !this.active) return;
     const generation = entry.generation;
@@ -275,6 +303,7 @@ export class TournamentRealtime {
   }
   private async reconcile(id: string, entry: Entry, generation: number) {
     entry.dirty = false;
+    entry.forceRead = false;
     entry.loading = true;
     this.status(id, entry, "updating");
     try {

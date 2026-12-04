@@ -1,4 +1,4 @@
-﻿import type { ParticipantEdit, Tournament } from "../domain/types";
+import type { ParticipantEdit, Tournament } from "../domain/types";
 
 /** A local draft only; server callers supply their own independent ID allocator. */
 export function confirmParticipants(

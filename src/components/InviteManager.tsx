@@ -65,7 +65,10 @@ function InviteManagerBody({
     } | null>(null);
   const live = useRef(true),
     submitting = useRef(false),
-    refreshGeneration = useRef(0);
+    refreshGeneration = useRef(0),
+    accessRefresh = useRef<{ client: typeof client; sequence: number } | null>(
+      null,
+    );
   useEffect(() => {
     live.current = true;
     return () => {
@@ -135,31 +138,35 @@ function InviteManagerBody({
     [client, tournamentId, canManage, checkPending],
   );
   useEffect(() => {
-    if (!canManage || !sync?.accessSequence || sync.status !== "connected")
+    if (!canManage) {
+      accessRefresh.current = null;
+      return;
+    }
+    const initial = accessRefresh.current?.client !== client;
+    const sequence = sync?.accessSequence ?? 0;
+    if (
+      !initial &&
+      (sync?.status !== "connected" ||
+        accessRefresh.current?.sequence === sequence)
+    )
       return;
     let active = true;
     void Promise.resolve().then(() => {
-      if (active) void refresh(false);
+      if (active) {
+        accessRefresh.current = { client, sequence };
+        void refresh(initial);
+      }
     });
     return () => {
       active = false;
     };
-  }, [canManage, sync?.accessSequence, sync?.status, refresh]);
+  }, [client, canManage, sync?.accessSequence, sync?.status, refresh]);
   useEffect(
     () => () => {
       refreshGeneration.current++;
     },
     [client, canManage],
   );
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(() => {
-      if (active && canManage) void refresh();
-    });
-    return () => {
-      active = false;
-    };
-  }, [canManage, refresh]);
   const manage = async (
     type: "create_invite" | "revoke_invite" | "remove_member" | "retry",
     payload: Record<string, unknown> = {},

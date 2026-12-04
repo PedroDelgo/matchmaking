@@ -18,7 +18,8 @@ import { colors, fonts, tokens } from "../theme/tokens";
 import { participantLabel } from "../features/tournaments/domain/labels";
 import { useTournament } from "../features/tournaments/useTournament";
 import { RemoteTournamentNotice } from "../components/RemoteTournamentNotice";
-import type { Tournament } from "../features/tournaments/domain/types";
+import type { Tournament, Match } from "../features/tournaments/domain/types";
+import { recordResult } from "../features/tournaments/engine/tournament";
 
 function ScoreControl({
   name,
@@ -151,7 +152,8 @@ function MatchContent({
     [error, setError] = useState(""),
     [confirm, setConfirm] = useState(false),
     [editing, setEditing] = useState(false),
-    [saved, setSaved] = useState(false);
+    [saved, setSaved] = useState(false),
+    [optimistic, setOptimistic] = useState<Match | null>(null);
   const [editRevision, setEditRevision] = useState(source.revision);
   const { width, fontScale } = useWindowDimensions();
   const wide = width >= 700 && fontScale < 1.4,
@@ -169,7 +171,8 @@ function MatchContent({
     );
   const p1 = t.participants.find((p) => p.id === m.participant1Id),
     p2 = t.participants.find((p) => p.id === m.participant2Id);
-  const locked = m.status === "completed" && !editing;
+  const displayed = optimistic ?? m;
+  const locked = !!optimistic || (m.status === "completed" && !editing);
   const changedWhileEditing =
     source.cloud && !locked && editRevision !== source.revision;
   const isFinal =
@@ -249,6 +252,19 @@ function MatchContent({
     }
     submitting.current = true;
     try {
+      if (source.cloud) {
+        const projected = recordResult(
+          t,
+          m.id,
+          Number(a),
+          Number(b),
+          Number(a) === Number(b) ? tie : undefined,
+        );
+        setOptimistic(projected.matches.find((match) => match.id === m.id)!);
+        setConfirm(false);
+        setSaved(false);
+        setError("");
+      }
       const updated = await source.score(
         m.id,
         Number(a),
@@ -256,6 +272,7 @@ function MatchContent({
         Number(a) === Number(b) ? tie : undefined,
         editRevision,
       );
+      setOptimistic(null);
       setConfirm(false);
       setEditing(false);
       setError("");
@@ -266,6 +283,8 @@ function MatchContent({
       )
         router.replace(source.href("champion"));
     } catch (e) {
+      setOptimistic(null);
+      setSaved(false);
       setError((e as Error).message);
       setConfirm(false);
     } finally {
@@ -307,9 +326,11 @@ function MatchContent({
           eyebrow={`${t.name} / ${t.rounds[m.roundIndex]?.label}`}
           title={`Confronto ${m.positionIndex + 1}`}
           description={
-            locked
-              ? "Resultado registrado. Revise os números ou acompanhe a próxima rodada."
-              : "Aqui, cada ponto muda a história."
+            optimistic
+              ? "Resultado provisório. Aguardando confirmação."
+              : locked
+                ? "Resultado registrado. Revise os números ou acompanhe a próxima rodada."
+                : "Aqui, cada ponto muda a história."
           }
         />
         {isFinal ? (
@@ -329,11 +350,13 @@ function MatchContent({
               }}
             >
               <Text variant="label" color={colors.primary}>
-                {locked
-                  ? "Decisão encerrada"
-                  : p1 && p2
-                    ? "Vale o título"
-                    : "A decisão está chegando"}
+                {optimistic
+                  ? "Confirmando decisão"
+                  : locked
+                    ? "Decisão encerrada"
+                    : p1 && p2
+                      ? "Vale o título"
+                      : "A decisão está chegando"}
               </Text>
               <Text
                 variant="display"
@@ -415,12 +438,13 @@ function MatchContent({
                       <Text
                         variant="display"
                         style={{
-                          fontSize: String(m.score1).length > 3 ? 40 : 76,
+                          fontSize:
+                            String(displayed.score1).length > 3 ? 40 : 76,
                           lineHeight: 84,
                           maxWidth: "100%",
                         }}
                       >
-                        {m.score1}
+                        {displayed.score1}
                       </Text>
                     </View>
                     <Text variant="title" color={colors.muted}>
@@ -445,12 +469,13 @@ function MatchContent({
                       <Text
                         variant="display"
                         style={{
-                          fontSize: String(m.score2).length > 3 ? 40 : 76,
+                          fontSize:
+                            String(displayed.score2).length > 3 ? 40 : 76,
                           lineHeight: 84,
                           maxWidth: "100%",
                         }}
                       >
-                        {m.score2}
+                        {displayed.score2}
                       </Text>
                     </View>
                   </>
@@ -512,12 +537,16 @@ function MatchContent({
               )}
               {locked ? (
                 <Motion
-                  key={`${m.winnerId}-${m.score1}-${m.score2}`}
+                  key={`${displayed.winnerId}-${displayed.score1}-${displayed.score2}`}
                   preset="transition"
                 >
                   <Notice
-                    tone="success"
-                    message={`${participantLabel(t, m.winnerId)} venceu${m.score1 === m.score2 ? " no desempate" : ""}.`}
+                    tone={optimistic ? "info" : "success"}
+                    message={
+                      optimistic
+                        ? `${participantLabel(t, displayed.winnerId)} em destaque. Resultado provisório. Salvando…`
+                        : `${participantLabel(t, m.winnerId)} venceu${m.score1 === m.score2 ? " no desempate" : ""}.`
+                    }
                   />
                 </Motion>
               ) : null}
@@ -537,6 +566,7 @@ function MatchContent({
                   />
                   <Button
                     label="Corrigir resultado"
+                    disabled={!!optimistic || source.busy || source.pending}
                     variant="outline"
                     onPress={() => {
                       setEditRevision(source.revision);

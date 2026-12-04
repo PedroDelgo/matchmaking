@@ -6,8 +6,10 @@ import type { useTournament } from "../features/tournaments/useTournament";
 import { ConnectionStatus } from "./ConnectionStatus";
 export function RemoteTournamentNotice({
   source,
+  onRetryConfirmed,
 }: {
   source: ReturnType<typeof useTournament>;
+  onRetryConfirmed?: () => void;
 }) {
   const [retryError, setRetryError] = useState("");
   if (!source.cloud) return null;
@@ -63,9 +65,11 @@ export function RemoteTournamentNotice({
           }}
         />
       ) : null}
-      {source.busy ? <Text>Confirmando no servidor…</Text> : null}
+      {source.busy ? (
+        <Text accessibilityLiveRegion="polite">Salvando…</Text>
+      ) : null}
       {retryError ? <Notice tone="error" message={retryError} /> : null}
-      {source.pending ? (
+      {source.pending && !source.busy ? (
         <>
           <Notice message="Há uma tentativa sem confirmação neste aparelho. Repita a tentativa para conferir o resultado original antes de enviar outra alteração." />
           <Button
@@ -76,6 +80,7 @@ export function RemoteTournamentNotice({
               setRetryError("");
               void source.client
                 ?.retryPending(source.id)
+                .then(() => onRetryConfirmed?.())
                 .catch((e) => setRetryError((e as Error).message));
             }}
           />

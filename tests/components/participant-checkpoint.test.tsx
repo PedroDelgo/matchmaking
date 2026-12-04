@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { fireEvent, render } from "@testing-library/react-native";
 import { useLocalSearchParams } from "expo-router";
 import { LobbyScreen } from "../../src/screens/LobbyScreen";
@@ -134,4 +134,30 @@ test("concurrent room revision preserves draft and requires explicit review", as
   );
   expect(ui.getByText("Bia remota")).toBeTruthy();
   expect(ui.queryByText("Ana")).toBeNull();
+});
+test("same nickname never binds a new draft player to an existing participant identity", async () => {
+  current = {
+    ...current,
+    tournament: confirmParticipants(current.tournament!, [
+      { displayName: "Ana" },
+    ]),
+  };
+  const oldId = current.tournament!.participants[0].id;
+  const ui = await render(<LobbyScreen />);
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Remover Ana, jogador 1" }),
+  );
+  await fireEvent.press(ui.getByRole("button", { name: "Remover" }));
+  await fireEvent.changeText(ui.getByLabelText("Nome ou apelido"), "Ana");
+  await fireEvent.press(ui.getByRole("button", { name: "Adicionar" }));
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Confirmar participantes" }),
+  );
+  expect(mutate).toHaveBeenCalledWith(
+    cup,
+    "confirm_participants",
+    { participants: [{ displayName: "Ana" }] },
+    1,
+  );
+  expect(current.tournament!.participants[0].id).not.toBe(oldId);
 });

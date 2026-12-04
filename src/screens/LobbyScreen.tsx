@@ -84,7 +84,10 @@ export function LobbyScreen() {
     return (
       <Shell>
         {source.cloud ? (
-          <RemoteTournamentNotice source={source} />
+          <RemoteTournamentNotice
+            source={source}
+            onRetryConfirmed={participantDraft.clear}
+          />
         ) : (
           <MissingTournament />
         )}
@@ -163,7 +166,10 @@ export function LobbyScreen() {
   };
   return (
     <Shell>
-      <RemoteTournamentNotice source={source} />
+      <RemoteTournamentNotice
+        source={source}
+        onRetryConfirmed={participantDraft.clear}
+      />
       {!source.cloud ? (
         <ImportTournament
           key={`${t.id}:${source.client?.userId ?? "signed-out"}`}

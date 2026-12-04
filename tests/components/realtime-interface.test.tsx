@@ -253,6 +253,14 @@ test("gestão agrupa sinais e atualiza membros após reconciliação, sem loop d
     await ui.rerender(<InviteManager tournamentId={cup} canManage />);
   }
   expect(client.invitationList).toHaveBeenCalledTimes(2);
+  remote = {
+    ...remote,
+    syncById: {
+      [cup]: { status: "connected", sequence: 10, accessSequence: 0 },
+    },
+  };
+  await ui.rerender(<InviteManager tournamentId={cup} canManage />);
+  expect(client.invitationList).toHaveBeenCalledTimes(2); // competitive state is unrelated to access lists
   members = [
     {
       userId: "new-member",
@@ -275,3 +283,71 @@ test("gestão agrupa sinais e atualiza membros após reconciliação, sem loop d
   expect(client.invitationList).toHaveBeenCalledTimes(4);
   await ui.unmount();
 });
+test.each([true, false])(
+  "optimistic final is provisional until confirmation; accepted=%s",
+  async (accepted) => {
+    let t = tournamentFixture("active", cup);
+    for (const match of t.matches.slice(0, 2))
+      t = recordResult(t, match.id, 3, 1);
+    const final = t.matches.at(-1)!;
+    let resolve!: (value: typeof t) => void;
+    let reject!: (error: Error) => void;
+    const pending = new Promise<typeof t>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    });
+    const score = jest.fn(() => pending);
+    let current = { ...source(t), score };
+    jest.mocked(useTournament).mockImplementation(() => current);
+    jest
+      .mocked(useLocalSearchParams)
+      .mockReturnValue({ id: final.id, tournamentId: cup, source: "cloud" });
+    const ui = await render(<MatchScreen />);
+    const first = t.participants.find(
+      (p) => p.id === final.participant1Id,
+    )!.displayName;
+    const second = t.participants.find(
+      (p) => p.id === final.participant2Id,
+    )!.displayName;
+    await fireEvent.changeText(ui.getByLabelText(`Placar de ${first}`), "4");
+    await fireEvent.changeText(ui.getByLabelText(`Placar de ${second}`), "1");
+    await fireEvent.press(
+      ui.getByRole("button", { name: "Confirmar resultado" }),
+    );
+    await act(async () => {
+      void fireEvent.press(
+        ui.getByRole("button", { name: "Salvar resultado" }),
+      );
+      await Promise.resolve();
+    });
+    expect(ui.getByText(/Resultado provisório. Salvando/)).toBeTruthy();
+    expect(ui.queryByText(/Resultado salvo/)).toBeNull();
+    expect(current.tournament?.status).toBe("active");
+    const { router } = require("expo-router");
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(
+      ui.getByRole("button", { name: "Corrigir resultado" }),
+    ).toBeDisabled();
+    await act(async () => {
+      if (accepted) {
+        const confirmed = recordResult(t, final.id, 4, 1);
+        current = { ...current, tournament: confirmed, revision: 11 };
+        resolve(confirmed);
+      } else reject(new Error("Sem conexão. Tente novamente."));
+      await Promise.resolve();
+    });
+    expect(ui.queryByText(/Resultado provisório. Salvando/)).toBeNull();
+    if (accepted)
+      expect(router.replace).toHaveBeenCalledWith(
+        `/tournament/${cup}/champion?source=cloud`,
+      );
+    else {
+      expect(ui.getByText("Sem conexão. Tente novamente.")).toBeTruthy();
+      expect(ui.getByLabelText(`Placar de ${first}`)).toHaveProp("value", "4");
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(current.tournament?.championId).toBeUndefined();
+    }
+    expect(score).toHaveBeenCalledTimes(1);
+    await ui.unmount();
+  },
+);

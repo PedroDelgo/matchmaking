@@ -1,4 +1,4 @@
-﻿import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { RemoteTournaments } from "../src/features/tournaments/remote/client";
 import { createJournal } from "../src/features/tournaments/remote/journal";
 import {

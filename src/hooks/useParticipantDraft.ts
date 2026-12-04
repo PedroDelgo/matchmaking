@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import type {
   ParticipantEdit,
   Tournament,
@@ -35,7 +35,7 @@ export function useParticipantDraft(
     candidate.edits.every(
       (p, i) =>
         p.displayName.trim() === confirmed.participants[i].displayName &&
-        (!p.participantId || p.participantId === confirmed.participants[i].id),
+        p.participantId === confirmed.participants[i].id,
     );
   const draft = matches ? null : candidate;
   const edits =
@@ -63,6 +63,7 @@ export function useParticipantDraft(
         preview,
       });
     },
-    clear: () => setStored(null),
+    clear: () =>
+      setStored((current) => (current?.scope === scope ? null : current)),
   };
 }

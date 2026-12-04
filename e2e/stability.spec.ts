@@ -285,9 +285,23 @@ for (const capacity of [8, 16] as const) {
     expect(await readCup(page, cup.id)).toEqual(completed);
     expect((await readState(page)).draft).toEqual(initialDraft);
     await page.getByRole("tab", { name: "Torneios", exact: true }).click();
+    await expect(page).toHaveURL(/\/tournaments$/);
+    // The router retains the previous lobby. Wait for it to lose visibility
+    // before resolving a button shared by both screens.
+    await expect(
+      page
+        .getByLabel("Nome ou apelido", { exact: true })
+        .filter({ visible: true }),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("heading", { name: "Meus campeonatos", exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
     await page
       .getByRole("button", { name: "Criar campeonato", exact: true })
-      .first()
+      .filter({ visible: true })
+      .last()
       .click();
     await expect(
       page.getByText("Como vai funcionar?", { exact: true }),

@@ -1,6 +1,6 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { View, TextInput, useWindowDimensions, Keyboard } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Shell } from "../components/Shell";
 import { Motion } from "../components/Motion";
 import {
@@ -144,6 +144,15 @@ function MatchContent({
 }) {
   const m = t.matches.find((m) => m.id === id),
     submitting = useRef(false);
+  const focused = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      return () => {
+        focused.current = false;
+      };
+    }, []),
+  );
   const [a, setA] = useState(String(m?.score1 ?? 0)),
     [b, setB] = useState(String(m?.score2 ?? 0)),
     [tie, setTie] = useState<string | undefined>(
@@ -278,6 +287,7 @@ function MatchContent({
       setError("");
       setSaved(true);
       if (
+        focused.current &&
         updated.status === "completed" &&
         m.roundIndex === t.rounds.length - 1
       )

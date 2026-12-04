@@ -332,3 +332,22 @@ test("competitive updates do not invalidate administration and own confirmed ech
     status: "connected",
   });
 });
+test("access invalidations arriving after a command acknowledgement still refresh administration without another detail GET", async () => {
+  const h = setup();
+  sync = h.sync;
+  h.cursor(1);
+  sync.retain(cup);
+  await flush();
+  h.channels[0].status("SUBSCRIBED");
+  await jest.advanceTimersByTimeAsync(0);
+  sync.accepted(cup, 4);
+  h.channels[0].receive({ ...signal(3, "access"), revision: null });
+  h.channels[0].receive({ ...signal(2, "access"), revision: null });
+  await jest.advanceTimersByTimeAsync(80);
+  expect(h.states.get(cup)).toMatchObject({
+    sequence: 4,
+    accessSequence: 3,
+    status: "connected",
+  });
+  expect(h.request).toHaveBeenCalledTimes(2);
+});

@@ -351,3 +351,38 @@ test.each([true, false])(
     await ui.unmount();
   },
 );
+test("late final confirmation does not redirect after leaving the match screen", async () => {
+  let t = tournamentFixture("active", cup);
+  for (const match of t.matches.slice(0, 2))
+    t = recordResult(t, match.id, 3, 1);
+  const final = t.matches.at(-1)!;
+  let resolve!: (value: typeof t) => void;
+  const pending = new Promise<typeof t>((done) => {
+    resolve = done;
+  });
+  jest
+    .mocked(useTournament)
+    .mockReturnValue({ ...source(t), score: jest.fn(() => pending) });
+  jest
+    .mocked(useLocalSearchParams)
+    .mockReturnValue({ id: final.id, tournamentId: cup, source: "cloud" });
+  const ui = await render(<MatchScreen />);
+  const name = t.participants.find(
+    (p) => p.id === final.participant1Id,
+  )!.displayName;
+  await fireEvent.changeText(ui.getByLabelText(`Placar de ${name}`), "4");
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Confirmar resultado" }),
+  );
+  await act(async () => {
+    void fireEvent.press(ui.getByRole("button", { name: "Salvar resultado" }));
+    await Promise.resolve();
+  });
+  await ui.unmount();
+  await act(async () => {
+    resolve(recordResult(t, final.id, 4, 0));
+    await Promise.resolve();
+  });
+  const { router } = require("expo-router");
+  expect(router.replace).not.toHaveBeenCalled();
+});

@@ -276,12 +276,22 @@ export class TournamentRealtime {
       this.endAccess(id);
       return;
     }
-    if (signal.sequence <= entry.state.sequence) return;
-    if (signal.category === "access")
+    if (signal.category === "access") {
       entry.pendingAccessSequence = Math.max(
         entry.pendingAccessSequence,
         signal.sequence,
       );
+      // A command can acknowledge the snapshot before its access signal arrives.
+      // The snapshot needs no GET, but administration still needs invalidation.
+      if (signal.sequence <= entry.snapshotSequence) {
+        if (signal.sequence > entry.state.accessSequence) {
+          entry.state = { ...entry.state, accessSequence: signal.sequence };
+          this.publish(id, entry.state);
+        }
+        return;
+      }
+    }
+    if (signal.sequence <= entry.state.sequence) return;
     entry.state = {
       ...entry.state,
       status: "updating",

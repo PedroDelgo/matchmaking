@@ -27,6 +27,7 @@ export type RemoteSnapshot = {
   tournamentId: string;
   revision: number;
   syncSequence?: number;
+  updatedAt?: string;
   tournament: Tournament;
 };
 export type InviteCredential = { kind: "token" | "code"; value: string };
@@ -579,7 +580,15 @@ export class RemoteTournaments {
         const byId = new Map(
           (append ? this.state.items : []).map((t) => [t.tournamentId, t]),
         );
-        page.items.forEach((t) => byId.set(t.tournamentId, t));
+        page.items.forEach((t) => {
+          const cached = this.state.items.find(
+            (item) => item.tournamentId === t.tournamentId,
+          );
+          byId.set(
+            t.tournamentId,
+            cached && cached.revision > t.revision ? cached : t,
+          );
+        });
         this.publish({
           items: [...byId.values()],
           nextCursor: page.nextCursor,
@@ -645,6 +654,14 @@ export class RemoteTournaments {
           this.invalidateAccess(id);
           throw e;
         }
+        const latest = this.state.details[id]?.data;
+        if (
+          latest &&
+          previous?.data &&
+          (latest.revision > previous.data.revision ||
+            (latest.syncSequence ?? 0) > (previous.data.syncSequence ?? 0))
+        )
+          return latest;
         this.publish({
           details: {
             ...this.state.details,
@@ -679,7 +696,36 @@ export class RemoteTournaments {
       syncSequence: r.syncSequence ?? old?.syncSequence,
       access: r.access ?? old?.access,
     };
+    const t = next.tournament;
+    const previous = this.state.items.find(
+      (item) => item.tournamentId === r.tournamentId,
+    );
+    const summary: TournamentSummary = {
+      tournamentId: r.tournamentId,
+      name: t.name,
+      modality: t.modality,
+      capacity: t.capacity,
+      status: t.status,
+      revision: r.revision,
+      participantCount: t.participants.length,
+      completedMatches: t.matches.filter((m) => m.status === "completed")
+        .length,
+      totalMatches: t.matches.length,
+      champion: t.participants.find((p) => p.id === t.championId)?.displayName,
+      createdAt: t.createdAt,
+      updatedAt: r.updatedAt ?? previous?.updatedAt ?? t.createdAt,
+    };
     this.publish({
+      items: [
+        summary,
+        ...this.state.items.filter(
+          (item) => item.tournamentId !== r.tournamentId,
+        ),
+      ].sort(
+        (a, b) =>
+          b.updatedAt.localeCompare(a.updatedAt) ||
+          b.tournamentId.localeCompare(a.tournamentId),
+      ),
       details: {
         ...this.state.details,
         [r.tournamentId]: { data: next, status: "success" },
@@ -698,7 +744,13 @@ export class RemoteTournaments {
     this.publish({ busy: true });
     let sentId: string | undefined;
     try {
-      const e = await this.journal.prepare(key, intent, payload, options);
+      let reused = false;
+      const e = await this.journal.prepare(key, intent, payload, {
+        ...options,
+        onReuse: () => {
+          reused = true;
+        },
+      });
       sentId = e.id;
       this.publish({
         pending: {
@@ -716,7 +768,9 @@ export class RemoteTournaments {
             r.tournamentId,
           ) ||
           !Number.isSafeInteger(r.revision) ||
-          r.revision < 0
+          r.revision < 0 ||
+          (r.syncSequence !== undefined &&
+            (!Number.isSafeInteger(r.syncSequence) || r.syncSequence < 0))
         )
           throw new Error();
         parseImportSnapshot(r.tournament);
@@ -751,8 +805,12 @@ export class RemoteTournaments {
         },
       });
       this.listGeneration++;
-      void this.list();
+      this.publish({ status: "success", error: undefined });
       if (path === "/tournament-imports") return r;
+      // A durable reused command can return an old receipt after other commits.
+      // Older API versions also lack a watermark. Both still require a fresh GET.
+      if (!reused && r.syncSequence !== undefined)
+        return this.state.details[r.tournamentId]?.data ?? r;
       try {
         return await this.detail(r.tournamentId, true);
       } catch (error) {

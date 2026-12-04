@@ -10,7 +10,11 @@ import {
   parseName,
   uuid,
 } from "./commands";
-import { insertTournament, loadTournament } from "./repository";
+import {
+  insertTournament,
+  loadTournament,
+  snapshotMetadata,
+} from "./repository";
 import {
   createTournament,
   getRanking,
@@ -258,6 +262,9 @@ export function createTournamentService(
             }),
           ],
         );
+        Object.assign(result, await snapshotMetadata(c, id), {
+          access: { role: "organizer" as const },
+        });
         await c.query(
           "insert into matchmaking_private.operation_receipts(actor_id,command_id,payload_hash,tournament_id,response) values($1,$2,$3,$4,$5::jsonb)",
           [actor.userId, op.commandId, hash, id, JSON.stringify(result)],
@@ -289,7 +296,7 @@ export function createTournamentService(
         const {
           rows: [t],
         } = await c.query(
-          "select owner_user_id from public.tournaments where id=$1",
+          "select owner_user_id,updated_at from public.tournaments where id=$1",
           [id],
         );
         const {
@@ -307,6 +314,7 @@ export function createTournamentService(
         return {
           ...tournamentResponse(id, revision, await loadTournament(c, id)),
           syncSequence: Number(head?.sequence ?? 0),
+          updatedAt: t.updated_at.toISOString(),
           access: {
             role:
               t.owner_user_id === actor.userId && !actor.isAnonymous

@@ -76,7 +76,11 @@ export function createJournal(
       name: string,
       intent: string,
       payload: unknown,
-      options: { keepConfirmed?: boolean; newCopy?: boolean } = {},
+      options: {
+        keepConfirmed?: boolean;
+        newCopy?: boolean;
+        onReuse?: () => void;
+      } = {},
     ) =>
       serial(async () => {
         const d = await read(),
@@ -91,6 +95,7 @@ export function createJournal(
             throw new Error(
               options.keepConfirmed ? "NEW_COPY_REQUIRED" : "PENDING_OPERATION",
             );
+          options.onReuse?.();
           return JSON.parse(JSON.stringify(old)) as Entry;
         }
         const entry: Entry = {

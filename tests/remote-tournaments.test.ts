@@ -678,7 +678,7 @@ test("lista iniciada antes de um commit não substitui os resumos atualizados", 
   old.resolve(response({ items: [], nextCursor: null }));
   await stale;
   expect(client.getSnapshot().items.map((i) => i.name)).toEqual([
-    "Resumo atual",
+    "Copa de sábado",
   ]);
 });
 test("criação com resposta perdida pode ser retomada sem o formulário reconstruir o comando", async () => {
@@ -953,4 +953,41 @@ test("emissão com resposta perdida repete o comando e não persiste credenciais
   expect(JSON.stringify(posts[0]) === JSON.stringify(posts[1])).toBe(true);
   expect(await client.hasPendingInvitationManagement(id)).toBe(false);
   expect([...disk.values()].some((v) => v.includes("shareUrl"))).toBe(false);
+});
+test("confirmed command watermark updates detail and list cache without redundant GETs", async () => {
+  const { journal } = setup("confirmed-watermark");
+  const initial = tournamentFixture("draft");
+  const latest = addParticipant(initial, "Nova entrada");
+  const request = jest.fn(async (_url: unknown, init?: RequestInit) =>
+    response({
+      tournamentId: id,
+      revision: init?.method === "POST" ? 2 : 1,
+      syncSequence: init?.method === "POST" ? 4 : 1,
+      access: { role: "organizer" },
+      tournament: init?.method === "POST" ? latest : initial,
+    }),
+  );
+  const client = new RemoteTournaments(
+    "http://127.0.0.1:8090",
+    user,
+    () => "token",
+    request,
+    journal,
+  );
+  try {
+    await client.detail(id);
+    request.mockClear();
+    const confirmed = await client.mutate(id, "add_participant", {
+      displayName: "Nova entrada",
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(confirmed.revision).toBe(2);
+    expect(client.getSnapshot().items[0]).toMatchObject({
+      revision: 2,
+      participantCount: 1,
+    });
+    expect(client.getSnapshot().pending[id]).toBe(false);
+  } finally {
+    client.dispose();
+  }
 });

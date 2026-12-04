@@ -100,6 +100,19 @@ export async function saveParticipants(
   }
 }
 
+export async function snapshotMetadata(client: PoolClient, id: string) {
+  const {
+    rows: [row],
+  } = await client.query(
+    "select t.updated_at,coalesce(h.sequence,0) as sequence from public.tournaments t left join matchmaking_private.tournament_sync_heads h on h.tournament_id=t.id where t.id=$1",
+    [id],
+  );
+  return {
+    syncSequence: Number(row.sequence),
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
 const time = (value: Date | null) => value?.toISOString();
 export async function loadTournament(
   client: PoolClient,

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { Pool } from "pg";
+import { prepareCheckpointUpgrade } from "./migration-upgrade";
 
 const connectionString = process.env.MATCHMAKING_TEST_DATABASE_URL;
 if (!connectionString)
@@ -36,10 +37,17 @@ try {
   const target = new Pool({ connectionString: url.toString(), max: 1 });
   try {
     await target.query(await readFile("supabase/tests/bootstrap.sql", "utf8"));
+    let verifyUpgrade: (() => Promise<void>) | undefined;
     for (const file of (await readdir("supabase/migrations"))
       .filter((f) => f.endsWith(".sql"))
-      .sort())
+      .sort()) {
       await target.query(await readFile(`supabase/migrations/${file}`, "utf8"));
+      if (file === "20261130000800_participant_checkpoints.sql")
+        verifyUpgrade = await prepareCheckpointUpgrade(target);
+    }
+    if (!verifyUpgrade)
+      throw new Error("Legacy checkpoint migration was not exercised");
+    await verifyUpgrade();
     await target.query(await readFile("supabase/tests/access.sql", "utf8"));
     await target.query(
       `create role ${login} login noinherit nosuperuser nobypassrls password '${password}'`,

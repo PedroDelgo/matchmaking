@@ -29,3 +29,17 @@ Sem monograma: apenas a logo completa foi fornecida. Sem backend, autenticação
 Na 5D, métodos link/QR/código ficam juntos na sala existente, com papel explícito, prévia mínima e aceite separado. QR preto/branco centralizado, ampliável e gerado localmente; feedback de cópia, loading/erro e atualização manual usam os componentes existentes. A skill Refero foi consultada; o catálogo ao vivo retornou `NO_SUBSCRIPTION`, então foram usadas estas referências previamente pesquisadas e o guia de craft. O [relatório 5D](stage-5d.md) discrimina as provas web e pendências nativas. Links de desenvolvimento são identificados como tal; não há domínio público ou redesign.
 
 Na 5E, o status de conexão fica junto do contexto Na nuvem, com texto, ícone e anúncio acessível. Branco, hierarquia utilitária e controles existentes preservam as referências SAP/Strava. Conectado exige assinatura confirmada e snapshot reconciliado; queda avisa sobre dados possivelmente antigos e mantém atualização manual. Mudança durante edição exige revisão explícita. A pesquisa Refero novamente retornou `NO_SUBSCRIPTION`; foram reaproveitadas estas referências e o guia de craft, sem redesign. O [relatório 5E](stage-5e.md) registra a validação.
+
+## Fase 2 — ajustes de 08/12/2026
+
+A direção existente foi mantida. Refero retornou `NO_SUBSCRIPTION`; a referência efetiva desta sessão foi a logo oficial inspecionada, o sistema existente e os guias locais de cor/craft/QA da habilidade. Nenhuma tela nova do catálogo foi apresentada como pesquisada.
+
+- Canvas off-white para separar os painéis brancos; formulários permanecem claros.
+- Preto profundo `surfaceContrast` no hero, títulos brancos e laranja nos CTAs/competição; botão `inverse` compartilhado para a entrada por código.
+- Header grafite nos cards ativos, off-white nos rascunhos e laranja suave nos concluídos, sempre com estado escrito.
+- Barlow para títulos dos torneios e placares, números tabulares, vencedor com check e borda além da cor.
+- Métrica de partidas concluídas em grafite, alinhada à importância do progresso da competição; demais métricas claras.
+- `controlBorder` separa a borda de controles da borda decorativa; `subtle` foi ajustado para texto em superfícies claras.
+- Logo, motion existente, navegação fixa, fluxos de criação e dados reais foram preservados.
+
+Auditoria por requisito, evidências e limitações em [continuidade da Fase 2](phase-2-visual-continuity.md).

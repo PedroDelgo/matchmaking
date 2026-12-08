@@ -4,7 +4,9 @@ Transforme qualquer disputa entre amigos em um campeonato memorável.
 
 Campeonatos **neste dispositivo**, sem conta e offline, ou **na nuvem**, vinculados à conta: **Início → Criar → Sala → Sortear → Chaveamento → Resultados → Campeão**. A Home reúne as duas origens. A importação cria uma cópia somente após revisão e confirmação; o original local permanece intacto. Nesta entrega, Auth, API e PostgreSQL foram executados apenas no computador de desenvolvimento: não existe serviço publicado na internet.
 
-A [Fase 1 da evolução 6A.4](docs/stage-6a-product-evolution.md) entrega participantes em rascunho com confirmação em lote, início atômico opcional e placar provisório separado do confirmado. O fluxo HTTP controlado caiu de 27 para 6 chamadas (5 com início atômico); Auth/Realtime/convites ficam fora desse recorte. Validação automatizada aprovada; homologação física desta mudança, redesign, navegação flutuante e novas animações permanecem pendentes.
+A [Fase 1 da evolução 6A.4](docs/stage-6a-product-evolution.md) entrega participantes em rascunho com confirmação em lote, início atômico opcional e placar provisório separado do confirmado. As duas linhagens dessa entrega foram reconciliadas preservando os contratos e seus testes. As medições de HTTP dos relatórios históricos usam recortes distintos; Auth/Realtime/convites ficam fora desses budgets.
+
+A [continuidade da Fase 2](docs/phase-2-visual-continuity.md) registra a auditoria do merge interrompido, os ajustes incrementais da identidade visual e a validação web em 320, 375, 390, 768 e 1440 px. O ambiente principal desta fase é o navegador. Navegação flutuante e novas animações pertencem às próximas fases. PostgreSQL/Auth/multiplayer precisam de uma nova validação integrada do merge quando o Docker local estiver disponível.
 
 ## Tecnologias
 
@@ -304,11 +306,11 @@ Corrigidos na 6A links de convite quentes/atrasados e redução de movimento do 
 
 Identidade/perfil, campeonatos remotos, convites e sincronização funcionam com os serviços locais configurados. Notificações push e operação pública continuam pendentes. Não há backup remoto ou ambiente de produção. O cache remoto é de memória por identidade; o journal separado guarda tentativas exatas, nomes/snapshots e, durante uma aceitação pendente, a credencial do convite. Não guarda tokens de sessão e não é sincronização offline. Pontos corridos e fase de grupos continuam futuros. Limpar dados ou desinstalar pode remover campeonatos locais e metadados de retomada.
 
-A validação web foi feita no Chromium em quatro larguras (1440, 768, 375 e 320 px), com toque simulado nos projetos tablet e mobile. Safari, Firefox, aparelhos Android/iOS, leitores de tela e fontes ampliadas ainda precisam de homologação. A compilação de bundles não comprova execução nativa em aparelho.
+A matriz web local da Fase 2 usa Chromium em cinco larguras (1440, 768, 390, 375 e 320 px), com toque simulado nos projetos tablet e mobile. Safari, Firefox, aparelhos Android/iOS e leitores de tela não foram homologados nesta fase. Os relatórios distinguem testes de interface local dos testes integrados de nuvem. Viewport mobile não comprova execução nativa em aparelho.
 
 A auditoria npm repetida na 6A.2 mantém 22 alertas moderados e nenhum alto/crítico; com `--omit=dev`, 20 moderados. As origens e limites de atualização estão no [plano de staging](docs/staging-plan.md#auditoria-de-dependências-da-6a). Não foi aplicado `audit fix --force`. As quatro divergências Expo foram resolvidas na 6A.2 com Expo 58.1.0, Crypto 58.0.9, Router 58.0.33 e Jest Expo 58.0.16; `check:deps` online aprovado. Isso não corrige os advisories de glob/minimatch.
 
-**Próximo passo:** executar a matriz S25/PC e registrar evidências; só então iniciar a 6B com autorização para serviços externos e teto de gastos. Persistência nativa, deep links, teclado e acessibilidade em aparelho continuam pendentes, assim como domínio/TLS, proteção contra abuso, carga/fan-out, retenção e restauração.
+**Próximo passo nesta fase:** repetir PostgreSQL/Auth/convites/Realtime com o Docker local disponível e a migration aditiva 009, seguindo a continuidade da Fase 2. Depois, avaliar Floating Bottom Navigation em entrega própria. Android físico, publicação e infraestrutura de produção ficam fora do escopo atual.
 
 Decisões visuais e referências: [docs/design-decisions.md](docs/design-decisions.md). O envio do código ao GitHub é separado da publicação do aplicativo. Nenhum deploy ou publicação em loja foi realizado.
 

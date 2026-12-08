@@ -1,5 +1,7 @@
 # Evolução de produto — 6A.4 a 6A.8
 
+> Continuidade de 08/12/2026: as duas linhagens da 6A.4 foram reconciliadas. Consulte [Fase 2 — recuperação e continuidade](phase-2-visual-continuity.md) para o estado atual. Os resultados abaixo permanecem como registro histórico desta linhagem.
+
 ## Auditoria inicial — 30/11/2026
 
 Base limpa: `118c443`. Este registro acompanha a evolução incremental solicitada. A primeira entrega limita-se à Fase 1 (6A.4); design system, navegação e novas animações só avançam depois das verificações de consistência. Não alterar Metro/Worklets, Docker, firewall, dados existentes ou dependências nesta fase. Commits locais, sem push.

@@ -1,5 +1,7 @@
 # Matchmaking — evolução 6A.4 a 6A.8
 
+> Continuidade de 08/12/2026: as duas linhagens da 6A.4 foram reconciliadas. A auditoria, o redesign incremental e a validação atual estão em [Fase 2 — recuperação e continuidade](phase-2-visual-continuity.md). Os resultados abaixo são históricos desta linhagem, não uma nova execução do merge.
+
 ## Escopo desta entrega
 
 Início em 04/12/2026. Auditoria e Fase 1 (6A.4). Design system/redesign, navegação flutuante, novas animações e homologação física são fases posteriores e não estão concluídos. O brief permite encerrar uma fase estável e preparar a continuação.

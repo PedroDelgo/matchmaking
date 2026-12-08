@@ -1,4 +1,5 @@
 import { validateTournament } from "../features/tournaments/domain/validation";
+import { confirmParticipants } from "../features/tournaments/engine/participants";
 import { create } from "zustand";
 import {
   createJSONStorage,
@@ -41,6 +42,7 @@ type AppState = Persisted & {
   updateProfile: (nickname: string) => void;
   create: () => string;
   add: (id: string, name: string, profileId?: string) => void;
+  rename: (id: string, participantId: string, name: string) => void;
   remove: (id: string, participantId: string) => void;
   fillExamples: (id: string) => void;
   start: (id: string) => void;
@@ -162,6 +164,18 @@ export const useAppStore = create<AppState>()(
       },
       add: (id, name, profileId) =>
         replace(id, (t) => addParticipant(t, name, profileId)),
+      rename: (id, participantId, name) =>
+        replace(id, (t) => {
+          if (!t.participants.some((p) => p.id === participantId))
+            throw new Error("Participante não encontrado.");
+          return confirmParticipants(
+            t,
+            t.participants.map((p) => ({
+              participantId: p.id,
+              displayName: p.id === participantId ? name : p.displayName,
+            })),
+          );
+        }),
       remove: (id, participantId) =>
         replace(id, (t) => removeParticipant(t, participantId)),
       fillExamples: (id) =>

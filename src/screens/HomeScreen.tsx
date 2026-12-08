@@ -13,7 +13,7 @@ import {
 import { Motion } from "../components/Motion";
 import { TournamentGrid } from "../components/TournamentGrid";
 import { useAppStore } from "../store/useAppStore";
-import { colors, fonts, typography } from "../theme/tokens";
+import { colors, fonts, tokens, typography } from "../theme/tokens";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
 import { useRemoteTournaments } from "../features/tournaments/remote/RemoteProvider";
 import { CloudListNotice } from "../components/CloudListNotice";
@@ -38,7 +38,7 @@ function BracketArtwork() {
           height: 206,
           borderRadius: 103,
           borderWidth: 1,
-          borderColor: colors.graphicRing,
+          borderColor: colors.inverseBorder,
         }}
       />
       <View
@@ -48,7 +48,7 @@ function BracketArtwork() {
           height: 264,
           borderRadius: 132,
           borderWidth: 1,
-          borderColor: colors.graphicRingOuter,
+          borderColor: colors.inverseBorder,
         }}
       />
       {[-1, 1].map((side) => (
@@ -72,9 +72,9 @@ function BracketArtwork() {
                 width: 70,
                 height: 40,
                 borderRadius: 6,
-                backgroundColor: colors.white,
+                backgroundColor: colors.inverseSurface,
                 borderWidth: 1,
-                borderColor: colors.border,
+                borderColor: colors.inverseBorder,
                 alignItems: "center",
                 justifyContent: "center",
               }}
@@ -83,7 +83,7 @@ function BracketArtwork() {
                 style={{
                   width: 34,
                   height: 5,
-                  backgroundColor: colors.graphicLabel,
+                  backgroundColor: colors.inverseSecondary,
                   borderRadius: 2,
                 }}
               />
@@ -100,7 +100,7 @@ function BracketArtwork() {
               borderWidth: 1,
               borderLeftWidth: side === -1 ? 0 : 1,
               borderRightWidth: side === 1 ? 0 : 1,
-              borderColor: colors.graphicLine,
+              borderColor: colors.inverseSecondary,
             }}
           />
         </View>
@@ -181,10 +181,10 @@ export function HomeScreen() {
         <View
           style={{
             flexDirection: wide ? "row" : "column",
-            backgroundColor: colors.backgroundSecondary,
-            borderRadius: 16,
+            backgroundColor: colors.surfaceContrast,
+            borderRadius: tokens.radius.hero,
             overflow: "hidden",
-            padding: wide ? 44 : 24,
+            padding: wide ? tokens.spacing.xxl : tokens.spacing.section,
             alignItems: wide ? "center" : undefined,
             minHeight: wide ? 350 : undefined,
           }}
@@ -200,10 +200,13 @@ export function HomeScreen() {
                   backgroundColor: colors.primary,
                 }}
               />
-              <Text variant="label">A DISPUTA COMEÇA AQUI</Text>
+              <Text variant="label" color={colors.primary}>
+                A DISPUTA COMEÇA AQUI
+              </Text>
             </View>
             <Text
               variant="display"
+              color={colors.white}
               accessibilityRole="header"
               style={
                 wide
@@ -216,7 +219,7 @@ export function HomeScreen() {
               Bora competir?
             </Text>
             <Text
-              color={colors.muted}
+              color={colors.inverseMuted}
               style={{
                 maxWidth: 400,
                 fontSize: wide ? 16 : 14,
@@ -242,8 +245,9 @@ export function HomeScreen() {
               />
               <Button
                 label="Entrar com código"
-                variant="ghost"
+                variant="inverse"
                 icon="enter-outline"
+                style={compact ? { alignSelf: "stretch" } : undefined}
                 onPress={() => router.push("/invite")}
               />
             </View>

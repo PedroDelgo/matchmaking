@@ -30,7 +30,7 @@ export function SelectionCard({
     selected ? colors.primarySoft : colors.surface,
   );
   const border = useSharedValue<string>(
-    selected ? colors.primary : colors.border,
+    selected ? colors.primaryDark : colors.controlBorder,
   );
   const iconScale = useSharedValue(selected ? motion.scale.selected : 1);
   const scale = useSharedValue(1);
@@ -40,7 +40,9 @@ export function SelectionCard({
       withTiming(selected ? colors.primarySoft : colors.surface, { duration }),
     );
     border.set(
-      withTiming(selected ? colors.primary : colors.border, { duration }),
+      withTiming(selected ? colors.primaryDark : colors.controlBorder, {
+        duration,
+      }),
     );
     iconScale.set(
       withTiming(selected ? motion.scale.selected : 1, { duration }),

@@ -92,7 +92,13 @@ export function Icon({
 type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   label: string;
   variant?:
-    "primary" | "secondary" | "outline" | "ghost" | "danger" | "destructive";
+    | "primary"
+    | "secondary"
+    | "outline"
+    | "ghost"
+    | "inverse"
+    | "danger"
+    | "destructive";
   size?: "normal" | "large";
   icon?: IconName;
   loading?: boolean;
@@ -125,7 +131,10 @@ export function Button({
         : destructive
           ? colors.danger
           : colors.transparent;
-  const fg = variant === "secondary" || destructive ? colors.white : colors.ink;
+  const fg =
+    variant === "secondary" || variant === "inverse" || destructive
+      ? colors.white
+      : colors.ink;
   return (
     <Pressable
       {...props}
@@ -175,10 +184,14 @@ export function Button({
         {
           backgroundColor: bg,
           borderColor: focused
-            ? colors.primaryDark
+            ? variant === "inverse"
+              ? colors.primaryLight
+              : colors.primaryDark
             : variant === "outline"
-              ? colors.border
-              : bg,
+              ? colors.controlBorder
+              : variant === "inverse"
+                ? colors.inverseSecondary
+                : bg,
         },
         hovered && !unavailable && { opacity: 0.9 },
         pressed && { opacity: tokens.interaction.pressedOpacity },
@@ -322,7 +335,7 @@ export function Field({
               ? colors.danger
               : focus
                 ? colors.primaryDark
-                : colors.border,
+                : colors.controlBorder,
           },
           style,
           props.editable === false && {

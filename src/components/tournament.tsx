@@ -75,9 +75,30 @@ export function TournamentCard({
         },
       ]}
     >
-      <View style={s.cardTop}>
-        <View style={s.sport}>
-          <Icon name={modalityIcon(t.modality)} size={24} />
+      <View
+        style={[
+          s.cardTop,
+          {
+            backgroundColor:
+              t.status === "active"
+                ? colors.surfaceDark
+                : t.status === "completed"
+                  ? colors.primarySoft
+                  : colors.backgroundSecondary,
+          },
+        ]}
+      >
+        <View
+          style={[
+            s.sport,
+            t.status === "active" && { backgroundColor: colors.inverseSurface },
+          ]}
+        >
+          <Icon
+            name={modalityIcon(t.modality)}
+            size={24}
+            color={t.status === "active" ? colors.primary : colors.ink}
+          />
         </View>
         <Chip
           label={statusLabel[t.status]}
@@ -85,7 +106,7 @@ export function TournamentCard({
         />
       </View>
       <Text
-        variant="heading"
+        variant="title"
         style={{ marginTop: tokens.spacing.section }}
         numberOfLines={2}
       >
@@ -262,7 +283,10 @@ export function MatchCard({
                       gap: tokens.spacing.xs,
                     },
                     m.winnerId === id &&
-                      id !== null && { backgroundColor: colors.primarySoft },
+                      id !== null && {
+                        backgroundColor: colors.primarySoft,
+                        borderLeftColor: colors.primaryDark,
+                      },
                     !!m.winnerId &&
                       m.winnerId !== id && { opacity: motion.opacity.subtle },
                   ]}
@@ -300,7 +324,15 @@ export function MatchCard({
                           color={colors.primaryDark}
                         />
                       )}
-                      <Text variant="label" style={{ flexShrink: 0 }}>
+                      <Text
+                        variant="title"
+                        style={{
+                          flexShrink: 0,
+                          fontSize: 28,
+                          lineHeight: 32,
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
                         {(i === 0 ? m.score1 : m.score2) ?? "—"}
                       </Text>
                     </View>
@@ -413,6 +445,11 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
+    marginHorizontal: -tokens.spacing.lg,
+    marginTop: -tokens.spacing.lg,
+    padding: tokens.spacing.lg,
+    borderTopLeftRadius: tokens.radius.lg,
+    borderTopRightRadius: tokens.radius.lg,
   },
   row: {
     flexDirection: "row",
@@ -451,6 +488,8 @@ const s = StyleSheet.create({
     gap: 10,
     padding: 8,
     borderRadius: 6,
+    borderLeftWidth: tokens.border.emphasis,
+    borderLeftColor: colors.transparent,
   },
   tabs: {
     flexDirection: "row",

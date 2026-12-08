@@ -62,15 +62,33 @@ export function StatsScreen() {
           },
           { n: stats.totalPoints, label: "Pontos marcados" },
           { n: stats.highestScore, label: "Maior placar individual" },
-        ].map((item) => (
+        ].map((item, index) => (
           <Panel
             key={item.label}
-            style={{ flexGrow: 1, flexBasis: 140, gap: 8 }}
+            style={{
+              flexGrow: 1,
+              flexBasis: 140,
+              gap: 8,
+              backgroundColor:
+                index === 1 ? colors.surfaceDark : colors.surface,
+              borderColor: index === 1 ? colors.surfaceDark : colors.border,
+            }}
           >
-            <Text variant="display" style={{ fontSize: 40, lineHeight: 44 }}>
+            <Text
+              variant="display"
+              color={index === 1 ? colors.primary : colors.ink}
+              style={{
+                fontSize: 40,
+                lineHeight: 44,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
               {item.n}
             </Text>
-            <Text variant="caption" color={colors.muted}>
+            <Text
+              variant="caption"
+              color={index === 1 ? colors.inverseMuted : colors.muted}
+            >
               {item.label}
             </Text>
           </Panel>

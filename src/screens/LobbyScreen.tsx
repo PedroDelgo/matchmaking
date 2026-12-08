@@ -128,8 +128,10 @@ export function LobbyScreen() {
             ...participantDraft.edits,
             { displayName: n },
           ]);
-        setEditingId(null);
+      } else if (editingId) {
+        useAppStore.getState().rename(source.id, editingId, n);
       } else await source.add(n, profileId);
+      setEditingId(null);
       setName("");
       setError("");
     } catch (e) {
@@ -313,6 +315,18 @@ export function LobbyScreen() {
                     onPress={() => add(name)}
                   />
                 </View>
+                {editingId && (
+                  <Button
+                    label="Cancelar edição do apelido"
+                    variant="ghost"
+                    disabled={source.busy || source.pending}
+                    onPress={() => {
+                      setEditingId(null);
+                      setName("");
+                      setError("");
+                    }}
+                  />
+                )}
                 {duplicate && (
                   <Notice message="Esse apelido já está na sala. Você pode adicionar outro jogador com o mesmo nome; cada um terá sua própria identificação." />
                 )}
@@ -461,23 +475,21 @@ export function LobbyScreen() {
                           justifyContent: "flex-end",
                         }}
                       >
-                        {source.cloud && (
-                          <Button
-                            label="Editar"
-                            variant="ghost"
-                            accessibilityLabel={`Editar ${p.displayName}, jogador ${i + 1}`}
-                            disabled={
-                              source.busy ||
-                              source.pending ||
-                              participantDraft.conflict
-                            }
-                            onPress={() => {
-                              setName(p.displayName);
-                              setEditingId(p.id);
-                              setError("");
-                            }}
-                          />
-                        )}
+                        <Button
+                          label="Editar"
+                          variant="ghost"
+                          accessibilityLabel={`Editar ${p.displayName}, jogador ${i + 1}`}
+                          disabled={
+                            source.busy ||
+                            source.pending ||
+                            participantDraft.conflict
+                          }
+                          onPress={() => {
+                            setName(p.displayName);
+                            setEditingId(p.id);
+                            setError("");
+                          }}
+                        />
                         <Button
                           label="Remover"
                           variant="ghost"
@@ -598,7 +610,14 @@ export function LobbyScreen() {
         destructive
         onCancel={() => setRemoveId(null)}
         onConfirm={async () => {
-          if (operationRef.current) return;
+          if (
+            operationRef.current ||
+            source.busy ||
+            source.pending ||
+            !source.canManage ||
+            participantDraft.conflict
+          )
+            return;
           operationRef.current = true;
           try {
             if (removeId) {

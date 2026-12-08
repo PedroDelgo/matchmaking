@@ -38,6 +38,44 @@ test("strict contract and canonical hash ignore property order and UUID case", (
   });
   assert.equal(commandHash(a), commandHash(b));
 });
+
+test("both participant checkpoint contracts stay strict after merging client versions", () => {
+  const legacy = {
+    ...command,
+    type: "checkpoint_participants",
+    payload: { additions: ["Ana"], removals: [], start: false },
+  };
+  const editable = {
+    ...command,
+    type: "confirm_participants",
+    payload: { participants: [{ displayName: "Ana" }], start: false },
+  };
+  assert.equal(parseCommand(legacy).type, "checkpoint_participants");
+  assert.equal(parseCommand(editable).type, "confirm_participants");
+  assert.notEqual(
+    commandHash(parseCommand(legacy)),
+    commandHash(parseCommand(editable)),
+  );
+  for (const input of [
+    { ...legacy, payload: editable.payload },
+    { ...editable, payload: legacy.payload },
+    { ...editable, actorId: randomUUID() },
+    {
+      ...editable,
+      payload: { participants: [{ displayName: "Ana", role: "organizer" }] },
+    },
+    {
+      ...editable,
+      payload: {
+        participants: [
+          { participantId: "p-existing", displayName: "Ana" },
+          { participantId: "p-existing", displayName: "Bia" },
+        ],
+      },
+    },
+  ])
+    assert.throws(() => parseCommand(input));
+});
 test("rejects actor/role injection, unsupported commands, unsafe scores and malformed ties", () => {
   for (const bad of [
     null,

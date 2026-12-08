@@ -35,6 +35,14 @@ export default defineConfig({
       },
     },
     {
+      name: "mobile-390",
+      use: {
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
+    {
       name: "small-mobile",
       use: {
         viewport: { width: 320, height: 740 },

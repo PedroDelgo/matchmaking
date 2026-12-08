@@ -38,6 +38,48 @@ test.each([4, 8, 16] as const)(
     expect(useAppStore.getState().draft.name).toBe("Rascunho");
   },
 );
+test("edição local preserva identidade, vínculo e persistência e rejeita alterações inválidas", async () => {
+  let tournament = createTournament(
+    { name: "Copa dos apelidos", modality: "Futebol", capacity: 4 },
+    "rename-cup",
+  );
+  for (const name of ["Ana", "Bia", "Caio", "Davi"])
+    tournament = addParticipant(
+      tournament,
+      name,
+      name === "Ana" ? "me" : undefined,
+    );
+  useAppStore.setState({ tournaments: [tournament], draft: emptyDraft });
+  const participant = tournament.participants[0];
+  useAppStore.getState().rename(tournament.id, participant.id, "Ana da Silva");
+  const renamed = useAppStore.getState().tournaments[0];
+  expect(renamed.participants[0]).toEqual({
+    ...participant,
+    displayName: "Ana da Silva",
+  });
+  expect(renamed.participants.slice(1)).toEqual(
+    tournament.participants.slice(1),
+  );
+  const saved = await AsyncStorage.getItem("matchmaking-local-v1");
+  expect(JSON.parse(saved!).state.tournaments[0]).toEqual(renamed);
+  for (const name of ["", "  ", "Ana\u0000"])
+    expect(() =>
+      useAppStore.getState().rename(tournament.id, participant.id, name),
+    ).toThrow();
+  expect(() =>
+    useAppStore.getState().rename(tournament.id, "missing", "Outra pessoa"),
+  ).toThrow();
+  expect(useAppStore.getState().tournaments[0]).toEqual(renamed);
+  useAppStore.getState().start(tournament.id);
+  const active = useAppStore.getState().tournaments[0];
+  expect(() =>
+    useAppStore
+      .getState()
+      .rename(tournament.id, participant.id, "Depois do sorteio"),
+  ).toThrow();
+  expect(useAppStore.getState().tournaments[0]).toEqual(active);
+});
+
 test("rejeita ciclos e campeão incompatível nos dados persistidos", () => {
   let t = createTournament(
     { name: "Copa", modality: "Futebol", capacity: 4 },

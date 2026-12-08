@@ -120,7 +120,7 @@ Alterações incrementais posteriores:
 | Primeiro incremento visual                | **10 execuções Playwright** aprovadas em desktop e 320 px antes de ampliar a matriz                              |
 | Matriz local final                        | **75/75 execuções aprovadas**: 15 cenários × 5 larguras, zero skip, zero falhas, zero flaky; cerca de 6,9 min    |
 | Captura após exportação final             | **10/10 aprovados**, sem falhas/skips/flaky; exportação do commit visual e capturas finais conferidas            |
-| PostgreSQL/Auth/convites/multiplayer real | Não executados com sucesso: Docker indisponível; ver limites abaixo                                              |
+| PostgreSQL/Auth/convites/multiplayer real | Na entrega visual inicial, Docker indisponível; resultados da retomada registrados abaixo                        |
 
 Os 15 cenários da matriz abrangem Home, entrada por código, navegação, fontes/fallback, criação com validação e revisão, participantes, edição local, torneios 4/8/16, recarga e isolamento de estado, correção que invalida a final, chaveamento por rodada/árvore, campeão/estatísticas e lifecycle/reduced motion das apresentações **já existentes**. Não foram criadas novas animações.
 
@@ -161,14 +161,16 @@ Usado o Chromium já instalado, sem instalar navegador ou mudar dependências. O
 - `e8c2945` — `feat(ui): refine brand hierarchy and explicit participant editing`.
 - `6d2e14a` — `test: validate visual phase across five web viewports`.
 - Este relatório, os links de continuidade e README pertencem ao commit `docs: record phase two audit and web validation`.
+- `9cd81ea` — `fix(db): preserve legacy checkpoint events during migration upgrade` (retomada com Docker).
+- A documentação da retomada pertence ao commit `docs: record Docker checks and pending migration approval`.
 
 Branch `main` preservada, merge concluído, escopo versionado e worktree limpo no fechamento (conferido por `git status --short` após o commit documental). Ambas as linhagens originais permanecem no histórico. Sem reset, clean, push ou deploy.
 
 ## Limites atuais e próximos passos
 
-1. Docker indisponível: `backend:test:db:local` falhou na inspeção do daemon, inclusive fora do sandbox. `docker version` não encontrou o named pipe do engine, e Docker Desktop não está instalado no caminho padrão. Nenhum container foi iniciado/reiniciado e nenhum dado real foi apagado. A limitação é o ambiente sem serviço local.
-2. Por isso, PostgreSQL real, aplicação das migrations, Auth/PKCE, convites e WebSockets multiplayer **não foram revalidados nesta sessão**. Os resultados antigos dos relatórios 6A.4 não substituem essa verificação. Suites Jest de checkpoints/cache/Realtime continuam incluídas, mas usam transporte e sessões controlados.
-3. Quando a stack existente estiver disponível, conferir o histórico de migrations local antes de aplicar as ausentes (duas linhagens 008 e a união 009). Não alterar registros do histórico nem usar reset. Executar primeiro o banco descartável; depois os cenários de nuvem com a stack local migrada.
+1. Na tentativa inicial, Docker estava indisponível. Após o usuário informar sua disponibilidade, a retomada confirmou Engine **29.9.2**, serviços saudáveis e portas publicadas apenas em `127.0.0.1`/`::1`. Nenhum container foi iniciado, parado ou reiniciado por esta retomada.
+2. O banco existente está migrado até `20261130000800`; `20261204000800` e `20261208000900` continuam pendentes. A revisão automática de permissões **rejeitou** aplicá-las por serem uma alteração persistente de schema no banco existente sem autorização explícita. A ação não foi repetida nem contornada. A aplicação dessas duas migrations requer aprovação do usuário.
+3. Depois dessa autorização, aplicar somente as migrations pendentes na stack local, conferir preservação dos registros existentes e repetir o runner Auth/convites e a matriz de navegador `cloud`, `invites`, `realtime` nas cinco larguras. Não alterar o histórico de migrations nem usar reset. Os testes de atualização em banco descartável já passaram.
 4. Acessibilidade assistiva, Safari/Firefox e runtime Android/iOS não estão homologados. A verificação de contraste cobre os pares representativos explicitamente testados, não constitui certificação WCAG integral.
 5. Floating Bottom Navigation permanece sem implementação. A entrega visual local pode ser revisada pelas evidências; o gate de regressão integrada pós-merge deve passar antes de encerrar a Fase 2 sem ressalvas e avançar à próxima implementação.
 
@@ -181,4 +183,44 @@ $env:PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = "$env:LOCALAPPDATA\ms-playwright\chro
 npm.cmd run test:auth:e2e -- e2e/auth.spec.ts e2e/cloud.spec.ts e2e/invites.spec.ts e2e/realtime.spec.ts
 ```
 
-Esses comandos não foram apresentados como aprovados nesta sessão. Não executar builds Android, testes físicos, push ou deploy como parte desta continuação.
+Os resultados da retomada abaixo distinguem os comandos aprovados da regressão ainda pendente. Não executar builds Android, testes físicos, push ou deploy como parte desta continuação.
+
+## Retomada com Docker — 08/12/2026
+
+O estado de entrada era `main` limpa em `36bdef5`. Antes de propor a atualização do banco local, foram conferidos o histórico de migrations, o CHECK de eventos, a saúde do Auth e as contagens existentes: **1 torneio, 8 participantes e 7 partidas**. Nenhum registro existente foi migrado ou removido.
+
+### Falha encontrada e correção preparada
+
+O runner original aplicava todas as migrations em tabelas vazias, e seus 54 testes passaram. Ao inserir um checkpoint legado **antes** de aplicar a migration recebida `20261204000800`, o upgrade falhou com PostgreSQL `23514`: o CHECK dessa migration aceitava `confirm_participants`, mas rejeitava os eventos `checkpoint_participants` da outra linhagem. A migration 009 não poderia corrigir uma execução que já tivesse parado na 04.
+
+A 04, comprovadamente ainda **não aplicada neste banco local**, foi corrigida para aceitar os dois tipos de evento. Nenhuma migration aplicada no banco local foi reescrita. A 009 permanece para consolidar a compatibilidade em bancos que já tenham aplicado a outra 008. Grants/RLS de clientes não foram ampliados pela correção.
+
+O novo `backend/test/migration-upgrade.ts`, integrado a `backend/test/run-database.ts`, recusa qualquer banco cujo nome não corresponda exatamente a `/mm_5a_test_[a-f0-9]{16}`. Ele grava um checkpoint legado com os serviços reais, aplica o restante das migrations e verifica preservação do snapshot/histórico, renomeação com o mesmo ID e replay do recibo antigo sem nova revisão. O teste falhou antes da correção e passou depois dela. Todas as fixtures desse cenário pertencem ao banco descartável do runner.
+
+### Aplicação local proposta e bloqueada
+
+| Migration pendente                                 | Efeito preparado                                                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `20261204000800_participant_checkpoints.sql`       | UPDATE somente de `display_name` para o serviço restrito `matchmaking_command`; CHECK compatível com os dois checkpoints |
+| `20261208000900_unify_participant_checkpoints.sql` | Consolidação do CHECK com os dois contratos; sem alteração dos dados competitivos                                        |
+
+O comando proposto aplicaria apenas essas migrations na stack local e compararia contagens/hashes dos dados antes e depois. A revisão automática rejeitou a execução antes de iniciar o processo; portanto, os arquivos de evidência não contêm uma comparação pós-migração nem um resultado de aplicação. Não afirmar que o banco existente foi atualizado.
+
+### Validação da retomada
+
+| Verificação                                     | Resultado                                                                                    |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Docker/loopback/saúde do Auth                   | Aprovados                                                                                    |
+| PostgreSQL descartável — execução inicial vazia | 54/54 aprovados                                                                              |
+| Upgrade com checkpoint legado antes da correção | Falha reproduzida, `23514`                                                                   |
+| PostgreSQL após correção                        | 54/54 aprovados + verificação de upgrade/eventos/identidade/replay aprovada                  |
+| TypeScript backend e lint                       | Aprovados                                                                                    |
+| Auth/convites reais no schema local antigo      | 13 aprovações e 2 falhas reportadas pelo Node (um subteste e seu teste pai)                  |
+| Auth real no navegador, cinco larguras          | **10/10 aprovados**, zero falhas/skips/flaky; cadastro, perfil, isolamento A/B e recuperação |
+| Torneios/convites/multiplayer no navegador      | Aguardam atualização do schema local                                                         |
+
+O subteste que falhou tentou remover um participante vinculado e recebeu HTTP 500. O banco atual não concede UPDATE de `display_name` a `matchmaking_command`, e `saveParticipants` inclui essa coluna no UPDATE; o grant pertence à migration 04 pendente. Essa evidência é compatível com o schema desatualizado, mas a confirmação da resolução depende de repetir a suíte após a aplicação autorizada. A falha permanece aberta; não foi ignorada nem removida.
+
+Evidências ignoradas: `.artifacts/phase2-integration/preflight.json`, `current-schema.json`, `database.log`, `database-run.json`, `auth.log`, `auth-run.json`, `auth-web.log`, `auth-web.json`, `auth-web-run.json`, `post-validation.json` e `summary.json`. Elas não imprimem credenciais do operador. Os testes reais criam e removem suas próprias contas/dados temporários; a consulta após todos os testes confirmou as mesmas contagens competitivas 1/8/7 da entrada. A exportação web final foi refeita com a URL estável de API local `http://127.0.0.1:8090`, sem conservar a porta efêmera do runner.
+
+O bloqueio atual é a aprovação da atualização do banco local, não a disponibilidade do Docker. Floating Bottom Navigation permanece aguardando o gate integrado. Não houve push, deploy ou execução Android.

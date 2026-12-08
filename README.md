@@ -6,7 +6,7 @@ Campeonatos **neste dispositivo**, sem conta e offline, ou **na nuvem**, vincula
 
 A [Fase 1 da evolução 6A.4](docs/stage-6a-product-evolution.md) entrega participantes em rascunho com confirmação em lote, início atômico opcional e placar provisório separado do confirmado. As duas linhagens dessa entrega foram reconciliadas preservando os contratos e seus testes. As medições de HTTP dos relatórios históricos usam recortes distintos; Auth/Realtime/convites ficam fora desses budgets.
 
-A [continuidade da Fase 2](docs/phase-2-visual-continuity.md) registra a auditoria do merge interrompido, os ajustes incrementais da identidade visual e a validação web em 320, 375, 390, 768 e 1440 px. O ambiente principal desta fase é o navegador. Navegação flutuante e novas animações pertencem às próximas fases. PostgreSQL/Auth/multiplayer precisam de uma nova validação integrada do merge quando o Docker local estiver disponível.
+A [continuidade da Fase 2](docs/phase-2-visual-continuity.md) registra a auditoria do merge interrompido, os ajustes incrementais da identidade visual e a validação web em 320, 375, 390, 768 e 1440 px. O ambiente principal desta fase é o navegador. Na retomada com Docker disponível, os 54 testes PostgreSQL e a atualização com eventos históricos passaram em banco descartável. A aplicação das migrations 04/09 no banco local existente aguarda autorização explícita; a regressão integrada de torneios/convites/multiplayer depende dessa atualização. Navegação flutuante e novas animações pertencem às próximas fases.
 
 ## Tecnologias
 
@@ -310,7 +310,7 @@ A matriz web local da Fase 2 usa Chromium em cinco larguras (1440, 768, 390, 375
 
 A auditoria npm repetida na 6A.2 mantém 22 alertas moderados e nenhum alto/crítico; com `--omit=dev`, 20 moderados. As origens e limites de atualização estão no [plano de staging](docs/staging-plan.md#auditoria-de-dependências-da-6a). Não foi aplicado `audit fix --force`. As quatro divergências Expo foram resolvidas na 6A.2 com Expo 58.1.0, Crypto 58.0.9, Router 58.0.33 e Jest Expo 58.0.16; `check:deps` online aprovado. Isso não corrige os advisories de glob/minimatch.
 
-**Próximo passo nesta fase:** repetir PostgreSQL/Auth/convites/Realtime com o Docker local disponível e a migration aditiva 009, seguindo a continuidade da Fase 2. Depois, avaliar Floating Bottom Navigation em entrega própria. Android físico, publicação e infraestrutura de produção ficam fora do escopo atual.
+**Próximo passo nesta fase:** autorizar a aplicação local das migrations pendentes `20261204000800` e `20261208000900`, já testadas com eventos históricos, e concluir a regressão integrada conforme a continuidade da Fase 2. Depois, avaliar Floating Bottom Navigation em entrega própria. Android físico, publicação e infraestrutura de produção ficam fora do escopo atual.
 
 Decisões visuais e referências: [docs/design-decisions.md](docs/design-decisions.md). O envio do código ao GitHub é separado da publicação do aplicativo. Nenhum deploy ou publicação em loja foi realizado.
 

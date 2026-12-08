@@ -35,12 +35,14 @@ type Entry = {
   snapshotSequence: number;
   connected: boolean;
   dirty: boolean;
-  forceRead: boolean;
   loading: boolean;
   stop?: () => void;
   timer?: ReturnType<typeof setTimeout>;
   retry?: ReturnType<typeof setTimeout>;
   failures: number;
+  pendingAccessSequence: number;
+  refreshAccess: boolean;
+  forceRead: boolean;
 };
 const accessDenied = (error: unknown) =>
   !!error &&
@@ -81,9 +83,11 @@ export class TournamentRealtime {
         snapshotSequence: 0,
         connected: false,
         dirty: false,
-        forceRead: false,
         loading: false,
         failures: 0,
+        pendingAccessSequence: 0,
+        refreshAccess: true,
+        forceRead: false,
         state: { status: "connecting", sequence: 0, accessSequence: 0 },
       };
       this.entries.set(id, entry);
@@ -120,7 +124,7 @@ export class TournamentRealtime {
         // token still has to pass the API before any private channel is opened.
         this.close(entry);
         void this.start(id, entry);
-      } else this.schedule(id, entry);
+      } else this.schedule(id, entry, 80, true);
     });
   }
   accepted(id: string, sequence = 0) {
@@ -130,21 +134,22 @@ export class TournamentRealtime {
     entry.state = {
       ...entry.state,
       sequence: Math.max(entry.state.sequence, sequence),
-      accessSequence: Math.max(entry.state.accessSequence, sequence),
+      accessSequence: Math.max(
+        entry.state.accessSequence,
+        entry.refreshAccess
+          ? sequence
+          : Math.min(sequence, entry.pendingAccessSequence),
+      ),
     };
-    this.publish(id, entry.state);
-    // A command response can cover its own signal before the debounce fires.
-    // Authorization/rejoin reads remain mandatory even when already current.
-    if (
-      entry.timer &&
-      !entry.forceRead &&
-      entry.snapshotSequence >= entry.state.sequence
-    ) {
+    entry.refreshAccess = false;
+    if (entry.snapshotSequence >= entry.state.sequence && !entry.forceRead) {
+      entry.dirty = false;
       clearTimeout(entry.timer);
       entry.timer = undefined;
-      entry.dirty = false;
-      this.status(id, entry, entry.connected ? "connected" : "reconnecting");
+      if (entry.connected && !entry.loading)
+        entry.state = { ...entry.state, status: "connected" };
     }
+    this.publish(id, entry.state);
     if (entry.state.status === "access-ended" && this.active)
       void this.start(id, entry);
   }
@@ -186,6 +191,7 @@ export class TournamentRealtime {
   }
   private async start(id: string, entry: Entry) {
     const generation = entry.generation;
+    entry.refreshAccess = true;
     this.status(
       id,
       entry,
@@ -210,7 +216,8 @@ export class TournamentRealtime {
             entry.connected = true;
             entry.failures = 0;
             // Close the read/subscribe gap, including on every SDK rejoin.
-            this.schedule(id, entry, 0);
+            entry.refreshAccess = true;
+            this.schedule(id, entry, 0, true);
           } else {
             this.close(entry);
             this.retry(id, entry);
@@ -269,6 +276,21 @@ export class TournamentRealtime {
       this.endAccess(id);
       return;
     }
+    if (signal.category === "access") {
+      entry.pendingAccessSequence = Math.max(
+        entry.pendingAccessSequence,
+        signal.sequence,
+      );
+      // A command can acknowledge the snapshot before its access signal arrives.
+      // The snapshot needs no GET, but administration still needs invalidation.
+      if (signal.sequence <= entry.snapshotSequence) {
+        if (signal.sequence > entry.state.accessSequence) {
+          entry.state = { ...entry.state, accessSequence: signal.sequence };
+          this.publish(id, entry.state);
+        }
+        return;
+      }
+    }
     if (signal.sequence <= entry.state.sequence) return;
     entry.state = {
       ...entry.state,
@@ -278,9 +300,9 @@ export class TournamentRealtime {
     this.publish(id, entry.state);
     this.schedule(id, entry, 80, false);
   }
-  private schedule(id: string, entry: Entry, delay = 80, force = true) {
-    entry.dirty = true;
+  private schedule(id: string, entry: Entry, delay = 80, force = false) {
     entry.forceRead ||= force;
+    entry.dirty = true;
     if (entry.loading || entry.timer || !this.active) return;
     const generation = entry.generation;
     entry.timer = setTimeout(() => {

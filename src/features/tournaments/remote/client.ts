@@ -21,7 +21,6 @@ export type RemoteStatus =
   | "offline"
   | "refreshing";
 export type RemoteSnapshot = {
-  updatedAt?: string;
   access?: {
     role: "organizer" | "participant" | "viewer";
     participantId?: string;
@@ -29,6 +28,7 @@ export type RemoteSnapshot = {
   tournamentId: string;
   revision: number;
   syncSequence?: number;
+  updatedAt?: string;
   tournament: Tournament;
 };
 export type InviteCredential = { kind: "token" | "code"; value: string };
@@ -676,6 +676,14 @@ export class RemoteTournaments {
           this.invalidateAccess(id);
           throw e;
         }
+        const latest = this.state.details[id]?.data;
+        if (
+          latest &&
+          previous?.data &&
+          (latest.revision > previous.data.revision ||
+            (latest.syncSequence ?? 0) > (previous.data.syncSequence ?? 0))
+        )
+          return latest;
         this.publish({
           details: {
             ...this.state.details,
@@ -760,7 +768,13 @@ export class RemoteTournaments {
     this.publish({ busy: true });
     let sentId: string | undefined;
     try {
-      const e = await this.journal.prepare(key, intent, payload, options);
+      let reused = false;
+      const e = await this.journal.prepare(key, intent, payload, {
+        ...options,
+        onReuse: () => {
+          reused = true;
+        },
+      });
       sentId = e.id;
       if (
         resourceId &&
@@ -823,10 +837,10 @@ export class RemoteTournaments {
       if (path === "/tournament-imports") return r;
       // New commands carry a transactional snapshot and watermark. Legacy
       // receipts are still reconciled once; imports retain canonical checking.
-      if (r.syncSequence !== undefined && r.access)
+      if (!reused && r.syncSequence !== undefined && r.access)
         return this.state.details[r.tournamentId]?.data ?? r;
       this.listGeneration++;
-      void this.list();
+      this.publish({ status: "success", error: undefined });
       try {
         return await this.detail(r.tournamentId, true);
       } catch (error) {

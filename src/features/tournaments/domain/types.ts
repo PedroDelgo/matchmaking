@@ -59,3 +59,4 @@ export interface RankingEntry {
   winRate: number;
   longestWinStreak: number;
 }
+export type ParticipantEdit = { participantId?: string; displayName: string };

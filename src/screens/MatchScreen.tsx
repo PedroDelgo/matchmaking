@@ -321,7 +321,7 @@ function MatchContent({
           title={`Confronto ${m.positionIndex + 1}`}
           description={
             provisional
-              ? "Salvando resultado… Aguardando confirmação do servidor."
+              ? "Resultado provisório. Salvando… Aguardando confirmação do servidor."
               : locked
                 ? "Resultado registrado. Revise os números ou acompanhe a próxima rodada."
                 : "Aqui, cada ponto muda a história."

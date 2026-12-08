@@ -13,7 +13,7 @@ import {
 import {
   insertTournament,
   loadTournament,
-  confirmationMetadata,
+  snapshotMetadata,
 } from "./repository";
 import {
   createTournament,
@@ -262,8 +262,8 @@ export function createTournamentService(
             }),
           ],
         );
-        Object.assign(result, await confirmationMetadata(c, id), {
-          access: { role: "organizer" },
+        Object.assign(result, await snapshotMetadata(c, id), {
+          access: { role: "organizer" as const },
         });
         await c.query(
           "insert into matchmaking_private.operation_receipts(actor_id,command_id,payload_hash,tournament_id,response) values($1,$2,$3,$4,$5::jsonb)",

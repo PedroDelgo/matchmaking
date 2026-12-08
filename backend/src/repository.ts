@@ -7,23 +7,6 @@ import type {
 } from "../../src/features/tournaments/domain/types";
 import { validateTournament } from "../../src/features/tournaments/domain/validation";
 
-// Called while the aggregate lock is held, after its event trigger has run.
-// The watermark and snapshot must describe the same committed transaction.
-export async function confirmationMetadata(client: PoolClient, id: string) {
-  const {
-    rows: [row],
-  } = await client.query(
-    `select t.updated_at,h.sequence from public.tournaments t
-     left join matchmaking_private.tournament_sync_heads h on h.tournament_id=t.id
-     where t.id=$1`,
-    [id],
-  );
-  return {
-    syncSequence: Number(row.sequence ?? 0),
-    updatedAt: row.updated_at.toISOString() as string,
-  };
-}
-
 export async function insertParticipant(
   client: PoolClient,
   id: string,
@@ -110,11 +93,24 @@ export async function saveParticipants(
   for (const [i, p] of next.participants.entries()) {
     if (before.participants.some((n) => n.id === p.id))
       await client.query(
-        "update public.participants set position_index=$3 where tournament_id=$1 and domain_id=$2",
-        [id, p.id, i],
+        "update public.participants set position_index=$3,display_name=$4 where tournament_id=$1 and domain_id=$2",
+        [id, p.id, i, p.displayName],
       );
     else await insertParticipant(client, id, p, i);
   }
+}
+
+export async function snapshotMetadata(client: PoolClient, id: string) {
+  const {
+    rows: [row],
+  } = await client.query(
+    "select t.updated_at,coalesce(h.sequence,0) as sequence from public.tournaments t left join matchmaking_private.tournament_sync_heads h on h.tournament_id=t.id where t.id=$1",
+    [id],
+  );
+  return {
+    syncSequence: Number(row.sequence),
+    updatedAt: row.updated_at.toISOString(),
+  };
 }
 
 const time = (value: Date | null) => value?.toISOString();

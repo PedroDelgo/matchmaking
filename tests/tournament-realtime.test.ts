@@ -115,7 +115,7 @@ test("dez eventos próximos fazem um GET; duplicados, antigos e terceiros são i
   expect(h.revoked).not.toHaveBeenCalled();
   expect(h.states.get(cup)).toMatchObject({
     sequence: 10,
-    accessSequence: 10,
+    accessSequence: 8,
     status: "connected",
   });
 });
@@ -183,7 +183,7 @@ test("GET deduplicado anterior ao sinal não consome a invalidação mais recent
   expect(h.request).toHaveBeenCalledTimes(4);
   expect(h.states.get(cup)).toMatchObject({
     sequence: 2,
-    accessSequence: 2,
+    accessSequence: 1,
     status: "connected",
   });
 });
@@ -323,4 +323,53 @@ test("sinais malformados não provocam requisições nem aceitam payload como sn
     h.channels[0].receive(invalid);
   await jest.advanceTimersByTimeAsync(100);
   expect(h.request).toHaveBeenCalledTimes(1);
+});
+test("competitive updates do not invalidate administration and own confirmed echo needs no GET", async () => {
+  const h = setup();
+  sync = h.sync;
+  h.cursor(1);
+  sync.retain(cup);
+  await flush();
+  h.channels[0].status("SUBSCRIBED");
+  await jest.advanceTimersByTimeAsync(0);
+  expect(h.request).toHaveBeenCalledTimes(2);
+  h.channels[0].receive(signal(2));
+  sync.accepted(cup, 2); // committed command snapshot already covers its signal
+  await jest.advanceTimersByTimeAsync(80);
+  expect(h.request).toHaveBeenCalledTimes(2);
+  expect(h.states.get(cup)).toMatchObject({
+    sequence: 2,
+    accessSequence: 1,
+    status: "connected",
+  });
+  sync.refresh(); // token rotation must still perform an authorized read
+  h.cursor(2);
+  await jest.advanceTimersByTimeAsync(80);
+  expect(h.request).toHaveBeenCalledTimes(3);
+  h.channels[0].receive({ ...signal(3, "access"), revision: null });
+  h.cursor(3);
+  await jest.advanceTimersByTimeAsync(80);
+  expect(h.states.get(cup)).toMatchObject({
+    accessSequence: 3,
+    status: "connected",
+  });
+});
+test("access invalidations arriving after a command acknowledgement still refresh administration without another detail GET", async () => {
+  const h = setup();
+  sync = h.sync;
+  h.cursor(1);
+  sync.retain(cup);
+  await flush();
+  h.channels[0].status("SUBSCRIBED");
+  await jest.advanceTimersByTimeAsync(0);
+  sync.accepted(cup, 4);
+  h.channels[0].receive({ ...signal(3, "access"), revision: null });
+  h.channels[0].receive({ ...signal(2, "access"), revision: null });
+  await jest.advanceTimersByTimeAsync(80);
+  expect(h.states.get(cup)).toMatchObject({
+    sequence: 4,
+    accessSequence: 3,
+    status: "connected",
+  });
+  expect(h.request).toHaveBeenCalledTimes(2);
 });

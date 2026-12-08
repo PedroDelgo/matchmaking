@@ -518,3 +518,138 @@ test("replays reauthorize current ownership and private metadata/direct competit
       /permission denied/,
     );
 });
+test("participant checkpoint is atomic, versioned, idempotent and preserves authorized identities", async () => {
+  const owner = await actor(),
+    outsider = await actor();
+  const created = await cloud.operate(owner, create());
+  const checkpoint = {
+    commandId: randomUUID(),
+    commandVersion: 1,
+    tournamentId: created.tournamentId,
+    expectedRevision: 1,
+    type: "confirm_participants",
+    payload: {
+      participants: ["Ana", "Bia", "Caio", "Davi"].map((displayName) => ({
+        displayName,
+      })),
+    },
+  };
+  await assert.rejects(execute(outsider, checkpoint), code("FORBIDDEN"));
+  await assert.rejects(
+    execute(owner, {
+      ...checkpoint,
+      payload: {
+        participants: checkpoint.payload.participants.slice(0, 3),
+        start: true,
+      },
+    }),
+    code("INVALID_DOMAIN_COMMAND"),
+  );
+  assert.equal(
+    (await cloud.detail(owner, created.tournamentId)).tournament.participants
+      .length,
+    0,
+  );
+  const results = await Promise.allSettled([
+    execute(owner, checkpoint),
+    execute(owner, { ...checkpoint, commandId: randomUUID() }),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(
+    results.filter(
+      (r) => r.status === "rejected" && r.reason.code === "REVISION_CONFLICT",
+    ).length,
+    1,
+  );
+  const confirmed = await cloud.detail(owner, created.tournamentId);
+  assert.equal(confirmed.revision, 2);
+  assert.equal(confirmed.tournament.participants.length, 4);
+  const [removed, renamed] = confirmed.tournament.participants;
+  await admin.query(
+    "insert into public.tournament_members(tournament_id,user_id,role,participant_id) values($1,$2,'participant',$3)",
+    [created.tournamentId, outsider.userId, removed.id],
+  );
+  const next = {
+    ...checkpoint,
+    commandId: randomUUID(),
+    expectedRevision: 2,
+    payload: {
+      participants: [
+        ...confirmed.tournament.participants
+          .slice(1)
+          .map((p) => ({
+            participantId: p.id,
+            displayName: p.id === renamed.id ? "Bia atualizada" : p.displayName,
+          })),
+        { displayName: "Eva" },
+      ],
+      start: true,
+    },
+  };
+  const started = await execute(owner, next);
+  assert.equal(started.tournament.status, "active");
+  assert.equal(started.tournament.matches.length, 3);
+  assert.equal(started.tournament.participants[0].id, renamed.id);
+  assert.equal(
+    started.tournament.participants[0].displayName,
+    "Bia atualizada",
+  );
+  assert.equal(started.access?.role, "organizer");
+  assert.ok(started.syncSequence && started.syncSequence > 0);
+  assert.deepEqual(await execute(owner, next), started);
+  const membership = await admin.query(
+    "select role,participant_id from public.tournament_members where tournament_id=$1 and user_id=$2",
+    [created.tournamentId, outsider.userId],
+  );
+  assert.deepEqual(membership.rows, [{ role: "viewer", participant_id: null }]);
+  assert.equal(
+    (await cloud.detail(owner, created.tournamentId)).syncSequence,
+    started.syncSequence,
+  );
+  await assert.rejects(
+    execute(owner, { ...next, commandId: randomUUID(), expectedRevision: 3 }),
+    code("INVALID_DOMAIN_COMMAND"),
+  );
+});
+
+test("participant checkpoint rejects forged IDs and fields and rolls back every edit on failure", async () => {
+  const owner = await actor();
+  const created = await cloud.operate(owner, create());
+  const command = {
+    commandId: randomUUID(),
+    commandVersion: 1,
+    tournamentId: created.tournamentId,
+    expectedRevision: 1,
+    type: "confirm_participants",
+    payload: { participants: [{ displayName: "Ana" }] },
+  };
+  for (const participants of [
+    [{ displayName: "Ana", participantId: "foreign-player" }],
+    [{ displayName: "Ana", profileId: owner.userId }],
+    [{ displayName: "" }],
+    Array.from({ length: 17 }, () => ({ displayName: "Overflow" })),
+  ])
+    await assert.rejects(
+      execute(owner, { ...command, payload: { participants } }),
+    );
+  const faulty = createCommandService(pool, {
+    afterSave: () => {
+      throw new Error("injected failure");
+    },
+  });
+  await assert.rejects(faulty(owner, command), /injected failure/);
+  const restored = await cloud.detail(owner, created.tournamentId);
+  assert.equal(restored.revision, 1);
+  assert.equal(restored.tournament.participants.length, 0);
+  assert.equal(
+    (
+      await admin.query(
+        "select 1 from matchmaking_private.command_receipts where tournament_id=$1",
+        [created.tournamentId],
+      )
+    ).rowCount,
+    0,
+  );
+  const saved = await execute(owner, command);
+  assert.equal(saved.tournament.participants.length, 1);
+});

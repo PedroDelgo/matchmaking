@@ -182,6 +182,15 @@ async function save(page: Page, a = "3", b = "1") {
   await scores.nth(1).fill(b);
   await button(page, "Confirmar resultado").click();
   await button(page, "Salvar resultado").click();
+  await expect(
+    page
+      .getByText(
+        "Resultado salvo. O chaveamento e as estatísticas foram atualizados.",
+        { exact: true },
+      )
+      .or(page.getByText("Campeão!", { exact: true }))
+      .filter({ visible: true }),
+  ).toBeVisible();
 }
 async function openMatch(page: Page, id: string, t: Tournament, index: number) {
   await page.goto(`/tournament/${id}/bracket?source=cloud`);
@@ -211,7 +220,7 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
     test(`${capacity}: cria pela UI, participantes, sorteio, campeão, estatísticas e outra sessão`, async ({
       page,
       browser,
-    }) => {
+    }, info) => {
       test.setTimeout(180000);
       const accounts: Account[] = [];
       let second: BrowserContext | undefined;
@@ -219,6 +228,20 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
         const a = await account(accounts);
         await login(page, a);
         const id = await createOnline(page, a, capacity, `Nuvem ${capacity}`);
+        const commandTypes: string[] = [];
+        let detailReads = 0;
+        page.on("request", (req) => {
+          if (
+            req.url().startsWith(`${api}/commands`) &&
+            req.method() === "POST"
+          )
+            commandTypes.push(req.postDataJSON().type);
+          if (
+            req.url().startsWith(`${api}/tournaments/`) &&
+            req.method() === "GET"
+          )
+            detailReads++;
+        });
         await expect(
           page
             .getByText("Na nuvem · revisão confirmada", { exact: true })
@@ -228,7 +251,10 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
           await button(page, "Adicionar").click();
           await expect(
             page
-              .getByText("Nome do participante é obrigatório.", { exact: true })
+              .getByText(
+                "Nome do participante é obrigatório e deve ter até 80 caracteres.",
+                { exact: true },
+              )
               .filter({ visible: true }),
           ).toBeVisible();
           expect(
@@ -263,12 +289,26 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
         expect(
           (await request(a, `/tournaments/${id}`)).tournament.participants,
         ).toHaveLength(0);
-        await button(page, "Confirmar participantes").click();
-        await expect(
-          page
-            .getByText(`${capacity}/${capacity} confirmados`, { exact: true })
-            .filter({ visible: true }),
-        ).toBeVisible();
+        expect(commandTypes).toHaveLength(0); // typing, adding and removing are local
+        expect(
+          await page
+            .locator("body")
+            .evaluate(
+              (element) => element.scrollWidth <= element.clientWidth + 1,
+            ),
+        ).toBe(true);
+        if (capacity === 4) {
+          const firstName = page
+            .getByText("Rival 1", { exact: true })
+            .filter({ visible: true });
+          await firstName.scrollIntoViewIfNeeded();
+          const nameBounds = await firstName.boundingBox();
+          expect(nameBounds?.width).toBeGreaterThan(100);
+          expect(nameBounds?.height).toBeLessThan(50);
+          await page.screenshot({
+            path: info.outputPath("participant-draft.png"),
+          });
+        }
         await button(page, "Sortear confrontos").click();
         await expect(
           page
@@ -292,6 +332,22 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
             ).toBeVisible();
           remote = await request(a, `/tournaments/${id}`);
         }
+        expect(
+          commandTypes.filter((type) => type === "confirm_participants"),
+        ).toHaveLength(1);
+        expect(
+          commandTypes.filter((type) => type === "record_result"),
+        ).toHaveLength(capacity - 1);
+        expect(commandTypes).toHaveLength(capacity);
+        await info.attach("checkpoint-request-counts", {
+          body: JSON.stringify({
+            capacity,
+            commandPosts: commandTypes.length,
+            detailReads,
+            draftPosts: 0,
+          }),
+          contentType: "application/json",
+        });
         expect(remote.tournament.status).toBe("completed");
         expect(remote.tournament.drawOrder).toEqual(draw);
         expect(remote.tournament.championId).toBe(draw[0]);
@@ -441,6 +497,9 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
       await login(other, a);
       await other.goto(`/tournament/${id}/lobby?source=cloud`);
       await expect(field(other, "Nome ou apelido")).toBeVisible();
+      await expect(
+        other.getByTestId("remote-connection-status").filter({ visible: true }),
+      ).toHaveAttribute("aria-label", "Conectado");
       await field(other, "Nome ou apelido").fill("Segundo");
       await button(other, "Adicionar").click();
       await field(page, "Nome ou apelido").fill("Primeiro");
@@ -453,15 +512,14 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
       ).toBeVisible();
       await expect(
         other
-          .getByText(/O campeonato mudou enquanto você editava/)
-          .filter({ visible: true })
-          .first(),
+          .getByText(/A sala foi atualizada por outra sessão/)
+          .filter({ visible: true }),
       ).toBeVisible();
+      await expect(button(other, "Confirmar participantes")).toBeDisabled();
       expect(
         (await request(a, `/tournaments/${id}`)).tournament.participants,
       ).toHaveLength(1);
-      await expect(button(other, "Confirmar participantes")).toBeDisabled();
-      await button(other, "Revisar lista atualizada").click();
+      await button(other, "Descartar rascunho e revisar sala").click();
       await field(other, "Nome ou apelido").fill("Segundo");
       await button(other, "Adicionar").click();
       await button(other, "Confirmar participantes").click();
@@ -471,30 +529,24 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
           .filter({ visible: true }),
       ).toBeVisible();
       let lose = true;
+      const commandIds: string[] = [];
       await other.route(`${api}/commands`, async (route) => {
-        if (route.request().method() !== "POST" || !lose) {
+        if (route.request().method() !== "POST") {
           await route.continue();
           return;
         }
-        lose = false;
+        commandIds.push(route.request().postDataJSON().commandId);
         const actual = await route.fetch();
         expect(actual.status()).toBe(200);
-        await route.abort("failed");
+        if (lose) {
+          lose = false;
+          await route.abort("failed");
+        } else await route.fulfill({ response: actual });
       });
       await field(other, "Nome ou apelido").fill("Terceiro");
       await button(other, "Adicionar").click();
       await button(other, "Confirmar participantes").click();
-      await expect(
-        other
-          .getByText(/Sem confirmação do servidor/)
-          .filter({ visible: true })
-          .first(),
-      ).toBeVisible();
-      await expect(
-        other
-          .getByText("3/4 no rascunho", { exact: true })
-          .filter({ visible: true }),
-      ).toBeVisible();
+      await expect(button(other, "Repetir tentativa pendente")).toBeVisible();
       expect(
         (await request(a, `/tournaments/${id}`)).tournament.participants,
       ).toHaveLength(3);
@@ -502,32 +554,32 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
       await expect(button(other, "Repetir tentativa pendente")).toBeVisible();
       await button(other, "Repetir tentativa pendente").click();
       await expect(button(other, "Repetir tentativa pendente")).toHaveCount(0);
+      await expect.poll(() => commandIds.length).toBe(2);
+      expect(commandIds[1]).toBe(commandIds[0]);
+      await expect(
+        other.getByText("Salvando…", { exact: true }).filter({ visible: true }),
+      ).toHaveCount(0);
       await expect(
         other
           .getByText("3/4 confirmados", { exact: true })
           .filter({ visible: true }),
       ).toBeVisible();
-      await expect(field(other, "Nome ou apelido")).toBeEditable();
-      await other.unrouteAll({ behavior: "wait" });
+      await other.unroute(`${api}/commands`);
       await second.setOffline(true);
       await field(other, "Nome ou apelido").fill("Offline");
       await button(other, "Adicionar").click();
-      await button(other, "Confirmar participantes").click();
-      await expect(
-        other
-          .getByText(/Sem confirmação do servidor/)
-          .filter({ visible: true })
-          .first(),
-      ).toBeVisible();
       await expect(
         other
           .getByText("4/4 no rascunho", { exact: true })
           .filter({ visible: true }),
       ).toBeVisible();
+      await button(other, "Confirmar participantes").click();
+      await expect(button(other, "Repetir tentativa pendente")).toBeVisible();
+      expect(
+        (await request(a, `/tournaments/${id}`)).tournament.participants,
+      ).toHaveLength(3);
       await second.setOffline(false);
       await button(other, "Repetir tentativa pendente").click();
-      await expect(button(other, "Repetir tentativa pendente")).toHaveCount(0);
-      await button(other, "Revisar lista atualizada").click();
       await expect(
         other
           .getByText("4/4 confirmados", { exact: true })

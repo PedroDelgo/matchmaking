@@ -31,7 +31,7 @@ import { RemoteTournamentNotice } from "../components/RemoteTournamentNotice";
 import { ImportTournament } from "../components/ImportTournament";
 import { useAuth } from "../features/auth/AuthProvider";
 import { InviteManager } from "../components/InviteManager";
-import { useParticipantDraft } from "../features/tournaments/useParticipantDraft";
+import { useParticipantDraft } from "../hooks/useParticipantDraft";
 
 export function LobbyScreen() {
   const { id, created } = useLocalSearchParams<{
@@ -40,10 +40,13 @@ export function LobbyScreen() {
   }>();
   const source = useTournament(),
     auth = useAuth();
-  const roster = useParticipantDraft(source);
-  const t = source.tournament
-    ? { ...source.tournament, participants: roster.participants }
-    : undefined;
+  const participantDraft = useParticipantDraft(
+    source.tournament,
+    `${source.client?.apiUrl}|${source.client?.userId}|${source.id}`,
+    source.revision,
+    source.cloud,
+  );
+  const t = participantDraft.tournament;
   const localProfile = useAppStore((s) => s.profile),
     profile = source.cloud
       ? { id: "", nickname: auth.profile?.nickname ?? "Sua conta" }
@@ -54,8 +57,12 @@ export function LobbyScreen() {
     [error, setError] = useState(""),
     [removeId, setRemoveId] = useState<string | null>(null),
     [deleting, setDeleting] = useState(false),
-    [drawing, setDrawing] = useState(false);
-  const wide = useWindowDimensions().width >= tokens.breakpoints.desktop,
+    [drawing, setDrawing] = useState(false),
+    [editingId, setEditingId] = useState<string | null>(null),
+    [savingParticipants, setSavingParticipants] = useState(false);
+  const { width } = useWindowDimensions();
+  const wide = width >= tokens.breakpoints.desktop,
+    compact = width < tokens.breakpoints.compact,
     { reduced, ready } = useMotionPreference();
   const drawingRef = useRef(false);
   useFocusEffect(
@@ -66,7 +73,7 @@ export function LobbyScreen() {
         drawingRef.current = false;
         setDrawing(false);
       },
-      [setDrawing],
+      [],
     ),
   );
   const finishDrawing = useCallback(() => {
@@ -74,12 +81,15 @@ export function LobbyScreen() {
     drawingRef.current = false;
     setDrawing(false);
     router.replace(`/tournament/${id}/bracket${suffix}`);
-  }, [id, suffix, setDrawing]);
+  }, [id, suffix]);
   if (!t)
     return (
       <Shell>
         {source.cloud ? (
-          <RemoteTournamentNotice source={source} />
+          <RemoteTournamentNotice
+            source={source}
+            onRetryConfirmed={participantDraft.clear}
+          />
         ) : (
           <MissingTournament />
         )}
@@ -95,10 +105,31 @@ export function LobbyScreen() {
         name.trim().toLocaleLowerCase("pt-BR"),
     );
   const add = async (n: string, profileId?: string) => {
-    if (operationRef.current) return;
+    if (
+      operationRef.current ||
+      source.busy ||
+      source.pending ||
+      !source.canManage ||
+      participantDraft.conflict
+    )
+      return;
     operationRef.current = true;
     try {
-      await roster.add(n, profileId);
+      if (source.cloud) {
+        if (editingId) {
+          const index = t.participants.findIndex((p) => p.id === editingId);
+          participantDraft.stage(
+            participantDraft.edits.map((p, i) =>
+              i === index ? { ...p, displayName: n } : p,
+            ),
+          );
+        } else
+          participantDraft.stage([
+            ...participantDraft.edits,
+            { displayName: n },
+          ]);
+        setEditingId(null);
+      } else await source.add(n, profileId);
       setName("");
       setError("");
     } catch (e) {
@@ -106,6 +137,26 @@ export function LobbyScreen() {
     } finally {
       operationRef.current = false;
     }
+  };
+  const checkpoint = async (start = false) => {
+    if (!source.canManage || source.busy || source.pending)
+      throw new Error("Aguarde a confirma??o da tentativa anterior.");
+    if (!participantDraft.dirty) return start ? source.start() : t;
+    if (participantDraft.conflict)
+      throw new Error(
+        "A sala mudou durante a edição. Revise os participantes confirmados antes de enviar.",
+      );
+    const result = await source.client!.mutate(
+      source.id,
+      "confirm_participants",
+      {
+        participants: participantDraft.edits,
+        ...(start ? { start: true } : {}),
+      },
+      participantDraft.revision,
+    );
+    participantDraft.clear();
+    return result.tournament;
   };
   const start = async () => {
     // Read the current store as well as the ref: reduced motion may finish
@@ -116,7 +167,7 @@ export function LobbyScreen() {
     if (drawingRef.current || current?.status !== "draft") return;
     drawingRef.current = true;
     try {
-      await roster.confirm(true);
+      await checkpoint(true);
       if (!drawingRef.current) return;
       if (ready && reduced) finishDrawing();
       else setDrawing(true);
@@ -127,7 +178,10 @@ export function LobbyScreen() {
   };
   return (
     <Shell>
-      <RemoteTournamentNotice source={source} />
+      <RemoteTournamentNotice
+        source={source}
+        onRetryConfirmed={participantDraft.clear}
+      />
       {!source.cloud ? (
         <ImportTournament
           key={`${t.id}:${source.client?.userId ?? "signed-out"}`}
@@ -180,14 +234,14 @@ export function LobbyScreen() {
               <Text variant="title">A galera da disputa</Text>
               <Text variant="label" accessibilityLiveRegion="polite">
                 {t.participants.length}/{t.capacity}{" "}
-                {roster.dirty ? "no rascunho" : "confirmados"}
+                {participantDraft.dirty ? "no rascunho" : "confirmados"}
               </Text>
             </View>
             <Progress
               value={t.participants.length / t.capacity}
-              label={`${t.participants.length} de ${t.capacity} participantes ${roster.dirty ? "no rascunho" : "confirmados"}`}
+              label={`${t.participants.length} de ${t.capacity} participantes ${participantDraft.dirty ? "no rascunho" : "confirmados"}`}
             />
-            {full && !roster.dirty && t.status === "draft" && (
+            {full && !participantDraft.dirty && t.status === "draft" && (
               <Animated.View
                 entering={
                   reduced
@@ -240,15 +294,21 @@ export function LobbyScreen() {
                     }}
                     onSubmitEditing={() => add(name)}
                     editable={
-                      !full && !source.busy && !source.pending && !roster.stale
+                      (!full || !!editingId) &&
+                      !source.busy &&
+                      !source.pending &&
+                      !participantDraft.conflict
                     }
                     containerStyle={{ flex: 1 }}
                   />
                   <Button
-                    label="Adicionar"
+                    label={editingId ? "Salvar apelido" : "Adicionar"}
                     icon="add"
                     disabled={
-                      full || source.busy || source.pending || roster.stale
+                      (full && !editingId) ||
+                      source.busy ||
+                      source.pending ||
+                      participantDraft.conflict
                     }
                     onPress={() => add(name)}
                   />
@@ -272,6 +332,55 @@ export function LobbyScreen() {
                 ) : null}
               </>
             )}
+            {source.cloud && participantDraft.dirty && (
+              <View style={{ gap: 12 }}>
+                <Notice
+                  message={
+                    participantDraft.conflict
+                      ? "A sala foi atualizada por outra sessão. Seu rascunho está preservado; revise a sala antes de confirmar."
+                      : "Alterações ainda não enviadas. Confirme os participantes ou sorteie para salvar tudo de uma vez."
+                  }
+                />
+                <Button
+                  label={
+                    savingParticipants
+                      ? "Salvando participantes…"
+                      : "Confirmar participantes"
+                  }
+                  disabled={
+                    source.busy ||
+                    source.pending ||
+                    savingParticipants ||
+                    participantDraft.conflict
+                  }
+                  onPress={async () => {
+                    if (operationRef.current) return;
+                    operationRef.current = true;
+                    setSavingParticipants(true);
+                    try {
+                      await checkpoint();
+                      setError("");
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      operationRef.current = false;
+                      setSavingParticipants(false);
+                    }
+                  }}
+                />
+                <Button
+                  label="Descartar rascunho e revisar sala"
+                  variant="ghost"
+                  disabled={source.busy || source.pending}
+                  onPress={() => {
+                    participantDraft.clear();
+                    setEditingId(null);
+                    setName("");
+                    setError("");
+                  }}
+                />
+              </View>
+            )}
             <View style={{ gap: 8 }}>
               {Array.from({ length: t.capacity }, (_, i) => {
                 const p = t.participants[i];
@@ -290,6 +399,7 @@ export function LobbyScreen() {
                     }
                     style={{
                       flexDirection: "row",
+                      flexWrap: compact ? "wrap" : "nowrap",
                       alignItems: "center",
                       gap: 12,
                       padding: 12,
@@ -343,65 +453,49 @@ export function LobbyScreen() {
                       )}
                     </View>
                     {p && t.status === "draft" && source.canManage && (
-                      <Button
-                        label="Remover"
-                        variant="ghost"
-                        accessibilityLabel={`Remover ${p.displayName}, jogador ${i + 1}`}
-                        onPress={() => setRemoveId(p.id)}
-                        disabled={source.busy || source.pending || roster.stale}
-                        style={{ paddingHorizontal: 6 }}
-                      />
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                          width: compact ? "100%" : undefined,
+                          justifyContent: "flex-end",
+                        }}
+                      >
+                        {source.cloud && (
+                          <Button
+                            label="Editar"
+                            variant="ghost"
+                            accessibilityLabel={`Editar ${p.displayName}, jogador ${i + 1}`}
+                            disabled={
+                              source.busy ||
+                              source.pending ||
+                              participantDraft.conflict
+                            }
+                            onPress={() => {
+                              setName(p.displayName);
+                              setEditingId(p.id);
+                              setError("");
+                            }}
+                          />
+                        )}
+                        <Button
+                          label="Remover"
+                          variant="ghost"
+                          accessibilityLabel={`Remover ${p.displayName}, jogador ${i + 1}`}
+                          disabled={
+                            source.busy ||
+                            source.pending ||
+                            participantDraft.conflict
+                          }
+                          onPress={() => setRemoveId(p.id)}
+                          style={{ paddingHorizontal: 6 }}
+                        />
+                      </View>
                     )}
                   </Animated.View>
                 );
               })}
             </View>
-            {source.cloud && roster.dirty && (
-              <View style={{ gap: 12 }}>
-                <Text accessibilityLiveRegion="polite" variant="caption">
-                  Rascunho neste aparelho. Confirme os participantes antes de
-                  sair ou confirme ao sortear.
-                </Text>
-                {roster.stale && (
-                  <Notice message="O campeonato mudou enquanto você editava. Seu rascunho foi preservado; confira a lista confirmada antes de continuar." />
-                )}
-                <Button
-                  label="Confirmar participantes"
-                  disabled={
-                    source.busy ||
-                    source.pending ||
-                    roster.stale ||
-                    t.status !== "draft" ||
-                    !source.canManage
-                  }
-                  onPress={async () => {
-                    if (operationRef.current) return;
-                    operationRef.current = true;
-                    try {
-                      await roster.confirm();
-                      setError("");
-                    } catch (e) {
-                      setError((e as Error).message);
-                    } finally {
-                      operationRef.current = false;
-                    }
-                  }}
-                />
-                <Button
-                  label={
-                    roster.stale
-                      ? "Revisar lista atualizada"
-                      : "Descartar rascunho"
-                  }
-                  variant="ghost"
-                  disabled={source.busy || source.pending}
-                  onPress={() => {
-                    roster.reset();
-                    setError("");
-                  }}
-                />
-              </View>
-            )}
           </Panel>
           {t.status === "draft" && !source.cloud && (
             <Panel style={{ gap: 12 }}>
@@ -452,7 +546,8 @@ export function LobbyScreen() {
               disabled={
                 source.busy ||
                 source.pending ||
-                roster.stale ||
+                savingParticipants ||
+                participantDraft.conflict ||
                 (t.status === "draft" && (!full || !source.canManage))
               }
               onPress={() =>
@@ -506,7 +601,20 @@ export function LobbyScreen() {
           if (operationRef.current) return;
           operationRef.current = true;
           try {
-            if (removeId) await roster.remove(removeId);
+            if (removeId) {
+              if (source.cloud) {
+                const index = t.participants.findIndex(
+                  (p) => p.id === removeId,
+                );
+                participantDraft.stage(
+                  participantDraft.edits.filter((_, i) => i !== index),
+                );
+                if (editingId === removeId) {
+                  setEditingId(null);
+                  setName("");
+                }
+              } else await source.remove(removeId);
+            }
             setRemoveId(null);
             setError("");
           } catch (e) {

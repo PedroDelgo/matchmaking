@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { ParticipantEdit } from "../../src/features/tournaments/domain/types";
 
 export class CommandError extends Error {
   constructor(
@@ -36,6 +37,10 @@ export type ParticipantCheckpoint = {
 export type TournamentCommand =
   | ResultCommand
   | Base<"checkpoint_participants", ParticipantCheckpoint>
+  | Base<
+      "confirm_participants",
+      { participants: ParticipantEdit[]; start?: boolean }
+    >
   | Base<"add_participant", { displayName: string }>
   | Base<"remove_participant", { participantId: string }>
   | Base<"draw_bracket", Record<string, never>>;
@@ -124,6 +129,40 @@ export function parseCommand(value: unknown): TournamentCommand {
       ...base,
       type: c.type,
       payload: { participantId: p.participantId },
+    };
+  }
+  if (c.type === "confirm_participants") {
+    exact(p, ["participants", "start"]);
+    if (
+      !Array.isArray(p.participants) ||
+      p.participants.length > 16 ||
+      (p.start !== undefined && typeof p.start !== "boolean")
+    )
+      throw new CommandError(400, "INVALID_PARTICIPANT");
+    const seen = new Set<string>();
+    const participants = p.participants.map((value) => {
+      const item = object(value);
+      exact(item, ["participantId", "displayName"]);
+      if (
+        item.participantId !== undefined &&
+        (!id(item.participantId) || seen.has(item.participantId))
+      )
+        throw new CommandError(400, "INVALID_PARTICIPANT");
+      if (typeof item.participantId === "string") seen.add(item.participantId);
+      return {
+        displayName: parseName(item.displayName),
+        ...(item.participantId === undefined
+          ? {}
+          : { participantId: item.participantId as string }),
+      };
+    });
+    return {
+      ...base,
+      type: c.type,
+      payload: {
+        participants,
+        ...(p.start === undefined ? {} : { start: p.start }),
+      },
     };
   }
   if (c.type === "draw_bracket") {

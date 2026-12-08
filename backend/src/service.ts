@@ -8,7 +8,7 @@ import {
   saveResult,
   saveParticipants,
   insertBracket,
-  confirmationMetadata,
+  snapshotMetadata,
 } from "./repository";
 import {
   recordResult,
@@ -18,12 +18,13 @@ import {
   removeParticipant,
   startTournament,
 } from "../../src/features/tournaments/engine/tournament";
+import { confirmParticipants } from "../../src/features/tournaments/engine/participants";
 import type { Tournament } from "../../src/features/tournaments/domain/types";
 import { parseImportSnapshot } from "../../src/features/tournaments/domain/snapshot";
 
 export type CommandResponse = {
-  updatedAt?: string;
   syncSequence?: number;
+  updatedAt?: string;
   access?: {
     role: "organizer" | "participant" | "viewer";
     participantId?: string;
@@ -92,6 +93,13 @@ export function createCommandService(
           // Keep the shared engine's rules; allocate remote identity independently of local suffixes.
           next.participants[next.participants.length - 1].id =
             `p-${randomUUID()}`;
+        } else if (command.type === "confirm_participants") {
+          next = confirmParticipants(
+            current,
+            command.payload.participants,
+            () => `p-${randomUUID()}`,
+          );
+          if (command.payload.start) next = startTournament(next);
         } else if (command.type === "remove_participant")
           next = removeParticipant(current, command.payload.participantId);
         else if (command.type === "checkpoint_participants") {
@@ -138,24 +146,23 @@ export function createCommandService(
       if (
         command.type === "add_participant" ||
         command.type === "remove_participant" ||
+        command.type === "confirm_participants" ||
         command.type === "checkpoint_participants"
       ) {
-        const removals =
-          command.type === "remove_participant"
-            ? [command.payload.participantId]
-            : command.type === "checkpoint_participants"
-              ? command.payload.removals
-              : [];
-        for (const participantId of removals)
+        for (const participant of current.participants.filter(
+          (p) => !next.participants.some((n) => n.id === p.id),
+        ))
           await client.query(
             "update public.tournament_members set role='viewer',participant_id=null where tournament_id=$1 and participant_id=$2",
-            [command.tournamentId, participantId],
+            [command.tournamentId, participant.id],
           );
         await saveParticipants(client, command.tournamentId, current, next);
       }
       if (
         command.type === "draw_bracket" ||
-        (command.type === "checkpoint_participants" && command.payload.start)
+        ((command.type === "confirm_participants" ||
+          command.type === "checkpoint_participants") &&
+          command.payload.start)
       )
         await insertBracket(client, command.tournamentId, next);
       await saveResult(client, command.tournamentId, next, revision);
@@ -194,9 +201,9 @@ export function createCommandService(
       );
       Object.assign(
         response,
-        await confirmationMetadata(client, command.tournamentId),
+        await snapshotMetadata(client, command.tournamentId),
         {
-          access: { role: "organizer" },
+          access: { role: "organizer" as const },
         },
       );
       await client.query(

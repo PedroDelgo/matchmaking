@@ -90,7 +90,9 @@ async function cleanup(resources: Resources) {
       body: JSON.stringify({ IDs: [...resources.messages] }),
     });
     if (!removed.ok)
-      throw new Error("Falha ao remover os e-mails temporários desta execução.");
+      throw new Error(
+        "Falha ao remover os e-mails temporários desta execução.",
+      );
   }
 }
 
@@ -333,6 +335,21 @@ test.describe("Supabase Auth real no navegador", () => {
       await signOut(page);
       await page.goto("/auth/sign-in");
       await button(page, "Esqueci minha senha").click();
+      await expect(
+        page
+          .getByRole("heading", { name: "De volta ao jogo.", exact: true })
+          .filter({ visible: true }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByText("Receba um link para recuperar o acesso à sua conta.", {
+            exact: true,
+          })
+          .filter({ visible: true }),
+      ).toBeVisible();
+      await expect(field(page, "Senha")).toHaveCount(0);
+      await expect(field(page, "E-mail")).toBeEditable();
+      await field(page, "E-mail").focus();
       await field(page, "E-mail").fill(address);
       await button(page, "Enviar link de recuperação").click();
       await expect(

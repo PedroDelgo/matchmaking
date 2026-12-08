@@ -6,8 +6,10 @@ import type { useTournament } from "../features/tournaments/useTournament";
 import { ConnectionStatus } from "./ConnectionStatus";
 export function RemoteTournamentNotice({
   source,
+  onRetryConfirmed,
 }: {
   source: ReturnType<typeof useTournament>;
+  onRetryConfirmed?: () => void;
 }) {
   const [retryError, setRetryError] = useState("");
   if (!source.cloud) return null;
@@ -91,6 +93,7 @@ export function RemoteTournamentNotice({
               setRetryError("");
               void source.client
                 ?.retryPending(source.id)
+                .then(() => onRetryConfirmed?.())
                 .catch((e) => setRetryError((e as Error).message));
             }}
           />

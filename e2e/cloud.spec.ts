@@ -1,7 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { tournamentFixture } from "../tests/fixtures/tournaments";
 import { canonicalSnapshot } from "../src/features/tournaments/domain/snapshot";
 import type {
@@ -88,6 +88,18 @@ async function cleanup(accounts: Account[]) {
       "delete from public.profiles where user_id=any($1::uuid[])",
       [ids],
     );
+    const pepper = process.env.MATCHMAKING_INVITE_PEPPER;
+    if (pepper) {
+      const buckets = ids.map((id) =>
+        createHmac("sha256", pepper)
+          .update(`invite-actor-v1:${id}`)
+          .digest("hex"),
+      );
+      await db.query(
+        "delete from matchmaking_private.invite_rate_limits where bucket=any($1::text[])",
+        [buckets],
+      );
+    }
     await db.query("commit");
   } catch (e) {
     await db.query("rollback");
@@ -393,6 +405,101 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
         await cleanup(accounts);
       }
     });
+  test("checkpoint legado e edição confirmada preservam participante vinculado e recibo após recarga", async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    const accounts: Account[] = [];
+    try {
+      const owner = await account(accounts),
+        player = await account(accounts);
+      await login(page, owner);
+      const id = await createOnline(page, owner, 4, "Identidade no checkpoint");
+      const initial = await request(owner, `/tournaments/${id}`);
+      const legacyCommand = {
+        commandId: randomUUID(),
+        commandVersion: 1,
+        tournamentId: id,
+        expectedRevision: initial.revision,
+        type: "checkpoint_participants",
+        payload: { additions: ["Reserva"], removals: [], start: false },
+      };
+      const legacyReceipt = await request(owner, "/commands", legacyCommand);
+      const invite = await request(owner, "/invites", {
+        commandId: randomUUID(),
+        commandVersion: 1,
+        tournamentId: id,
+        type: "create_invite",
+        payload: { role: "participant", expiresInHours: 24, maxUses: 1 },
+      });
+      const admission = await request(player, "/invite-acceptances", {
+        commandId: randomUUID(),
+        commandVersion: 1,
+        credential: { kind: "code", value: invite.code },
+        displayName: "Jogador vinculado",
+      });
+      const before = await request(owner, `/tournaments/${id}`);
+      const roster = before.tournament.participants as Tournament["participants"];
+      const linked = roster.find((p) => p.id === admission.participantId)!;
+      expect(linked.displayName).toBe("Jogador vinculado");
+      const accessBefore = (await request(player, `/tournaments/${id}`)).access;
+      expect(accessBefore).toEqual({
+        role: "participant",
+        participantId: linked.id,
+      });
+      await page.reload();
+      const commandTypes: string[] = [];
+      page.on("request", (req) => {
+        if (req.url() === `${api}/commands` && req.method() === "POST")
+          commandTypes.push(req.postDataJSON().type);
+      });
+      await button(page, "Editar Jogador vinculado, jogador 2").click();
+      await field(page, "Nome ou apelido").fill("Apelido confirmado");
+      expect(commandTypes).toEqual([]);
+      await button(page, "Salvar apelido").click();
+      await expect(button(page, "Confirmar participantes")).toBeVisible();
+      await expect(
+        button(page, "Editar Apelido confirmado, jogador 2"),
+      ).toBeVisible();
+      expect(commandTypes).toEqual([]);
+      expect(
+        (await request(owner, `/tournaments/${id}`)).tournament.participants,
+      ).toEqual(roster);
+      const confirmation = page.waitForResponse(
+        (response) =>
+          response.url() === `${api}/commands` &&
+          response.request().method() === "POST" &&
+          response.request().postDataJSON().type === "confirm_participants",
+      );
+      await button(page, "Confirmar participantes").click();
+      expect((await confirmation).status()).toBe(200);
+      await expect(
+        page.getByText("2/4 confirmados", { exact: true }).filter({ visible: true }),
+      ).toBeVisible();
+      expect(commandTypes).toEqual(["confirm_participants"]);
+      const confirmed = await request(owner, `/tournaments/${id}`);
+      const expected = roster.map((p) =>
+        p.id === linked.id ? { ...p, displayName: "Apelido confirmado" } : p,
+      );
+      expect(confirmed.revision).toBe(before.revision + 1);
+      expect(confirmed.tournament.participants).toEqual(expected);
+      const admitted = await request(player, `/tournaments/${id}`);
+      expect(admitted.access).toEqual(accessBefore);
+      expect(admitted.tournament.participants).toEqual(expected);
+      await page.reload();
+      await expect(
+        button(page, "Editar Apelido confirmado, jogador 2"),
+      ).toBeVisible();
+      expect(await request(owner, "/commands", legacyCommand)).toEqual(
+        legacyReceipt,
+      );
+      const afterReplay = await request(owner, `/tournaments/${id}`);
+      expect(afterReplay.revision).toBe(confirmed.revision);
+      expect(afterReplay.tournament.participants).toEqual(expected);
+    } finally {
+      await cleanup(accounts);
+    }
+  });
   test("importa draft/andamento/concluído, confere cópias, retoma resposta perdida e preserva original byte a byte", async ({
     page,
   }) => {

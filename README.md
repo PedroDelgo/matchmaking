@@ -6,7 +6,7 @@ Campeonatos **neste dispositivo**, sem conta e offline, ou **na nuvem**, vincula
 
 A [Fase 1 da evolução 6A.4](docs/stage-6a-product-evolution.md) entrega participantes em rascunho com confirmação em lote, início atômico opcional e placar provisório separado do confirmado. As duas linhagens dessa entrega foram reconciliadas preservando os contratos e seus testes. As medições de HTTP dos relatórios históricos usam recortes distintos; Auth/Realtime/convites ficam fora desses budgets.
 
-A [continuidade da Fase 2](docs/phase-2-visual-continuity.md) registra a auditoria do merge interrompido, os ajustes incrementais da identidade visual e a validação web em 320, 375, 390, 768 e 1440 px. O ambiente principal desta fase é o navegador. Na retomada com Docker disponível, os 54 testes PostgreSQL e a atualização com eventos históricos passaram em banco descartável. A aplicação das migrations 04/09 no banco local existente aguarda autorização explícita; a regressão integrada de torneios/convites/multiplayer depende dessa atualização. Navegação flutuante e novas animações pertencem às próximas fases.
+A [Fase 2 está encerrada no escopo web local](docs/phase-2-visual-continuity.md), com validação em 320, 375, 390, 768 e 1440 px. Em 09/12/2026, após backup consistente restaurado em banco descartável e autorização explícita, as migrations 04/09 foram aplicadas somente no PostgreSQL local. Contagens e hashes das 17 tabelas foram preservados. Passaram 54 testes PostgreSQL mais o upgrade legado, 15 de Auth/convites, 75/75 casos web locais e a matriz integrada completa de **80/80**, sem falhas/skips/flaky. A remoção do participante vinculado respondeu HTTP 200, resolvendo o erro anterior. Navegação flutuante e novas animações pertencem às próximas fases.
 
 ## Tecnologias
 
@@ -310,7 +310,7 @@ A matriz web local da Fase 2 usa Chromium em cinco larguras (1440, 768, 390, 375
 
 A auditoria npm repetida na 6A.2 mantém 22 alertas moderados e nenhum alto/crítico; com `--omit=dev`, 20 moderados. As origens e limites de atualização estão no [plano de staging](docs/staging-plan.md#auditoria-de-dependências-da-6a). Não foi aplicado `audit fix --force`. As quatro divergências Expo foram resolvidas na 6A.2 com Expo 58.1.0, Crypto 58.0.9, Router 58.0.33 e Jest Expo 58.0.16; `check:deps` online aprovado. Isso não corrige os advisories de glob/minimatch.
 
-**Próximo passo nesta fase:** autorizar a aplicação local das migrations pendentes `20261204000800` e `20261208000900`, já testadas com eventos históricos, e concluir a regressão integrada conforme a continuidade da Fase 2. Depois, avaliar Floating Bottom Navigation em entrega própria. Android físico, publicação e infraestrutura de produção ficam fora do escopo atual.
+**Próxima etapa:** **Fase 3 — Floating Bottom Navigation**, com continuidade preparada no relatório da Fase 2 e implementação ainda não iniciada. As migrations locais `20261204000800` e `20261208000900` já estão aplicadas e devem permanecer imutáveis. Preservar os gates integrados ao alterar a navegação. Android físico, publicação e infraestrutura de produção pertencem a homologações separadas.
 
 Decisões visuais e referências: [docs/design-decisions.md](docs/design-decisions.md). O envio do código ao GitHub é separado da publicação do aplicativo. Nenhum deploy ou publicação em loja foi realizado.
 

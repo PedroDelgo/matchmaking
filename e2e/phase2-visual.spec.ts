@@ -105,6 +105,9 @@ test("Fase 2: etapas, teclado, edição local explícita e identidade persistida
     await field(page, "Nome ou apelido").fill(name);
     await field(page, "Nome ou apelido").press("Enter");
     await expect(text(page, name)).toBeVisible();
+    // The row renders before the async add handler releases its submission
+    // lock. The cleared field is the visible completion of that operation.
+    await expect(field(page, "Nome ou apelido")).toHaveValue("");
   }
   const before = (await localTournament(page)).participants[1];
   await button(page, "Editar Bia, jogador 2").click();

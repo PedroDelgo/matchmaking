@@ -439,7 +439,8 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
         displayName: "Jogador vinculado",
       });
       const before = await request(owner, `/tournaments/${id}`);
-      const roster = before.tournament.participants as Tournament["participants"];
+      const roster = before.tournament
+        .participants as Tournament["participants"];
       const linked = roster.find((p) => p.id === admission.participantId)!;
       expect(linked.displayName).toBe("Jogador vinculado");
       const accessBefore = (await request(player, `/tournaments/${id}`)).access;
@@ -465,6 +466,33 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
       expect(
         (await request(owner, `/tournaments/${id}`)).tournament.participants,
       ).toEqual(roster);
+      const lobbyUrl = page.url();
+      expect(new URL(lobbyUrl).searchParams.get("source")).toBe("cloud");
+      const tournamentsTab = page
+        .getByRole("tab", { name: "Torneios", exact: true })
+        .filter({ visible: true });
+      const profileTab = page
+        .getByRole("tab", { name: "Perfil", exact: true })
+        .filter({ visible: true });
+      await expect(tournamentsTab).toHaveAttribute("aria-selected", "true");
+      await profileTab.click();
+      await expect(page).toHaveURL(/\/profile$/);
+      await expect(field(page, "Apelido da conta")).toBeVisible();
+      await expect(profileTab).toHaveAttribute("aria-selected", "true");
+      await expect(tournamentsTab).toHaveAttribute("aria-selected", "false");
+      expect(commandTypes).toEqual([]);
+      await page.goBack();
+      await expect(page).toHaveURL(lobbyUrl);
+      await expect(tournamentsTab).toHaveAttribute("aria-selected", "true");
+      await expect(profileTab).toHaveAttribute("aria-selected", "false");
+      await expect(
+        button(page, "Editar Apelido confirmado, jogador 2"),
+      ).toBeVisible();
+      await expect(button(page, "Confirmar participantes")).toBeVisible();
+      expect(commandTypes).toEqual([]);
+      expect(
+        (await request(owner, `/tournaments/${id}`)).tournament.participants,
+      ).toEqual(roster);
       const confirmation = page.waitForResponse(
         (response) =>
           response.url() === `${api}/commands` &&
@@ -474,7 +502,9 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
       await button(page, "Confirmar participantes").click();
       expect((await confirmation).status()).toBe(200);
       await expect(
-        page.getByText("2/4 confirmados", { exact: true }).filter({ visible: true }),
+        page
+          .getByText("2/4 confirmados", { exact: true })
+          .filter({ visible: true }),
       ).toBeVisible();
       expect(commandTypes).toEqual(["confirm_participants"]);
       const confirmed = await request(owner, `/tournaments/${id}`);

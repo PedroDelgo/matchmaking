@@ -7,28 +7,17 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
+  type ViewStyle,
 } from "react-native";
 import { router, usePathname, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Text, Icon, Button, Avatar } from "./ui";
+import { Text, Button, Avatar } from "./ui";
 import { colors, fonts, tokens } from "../theme/tokens";
 import { useAppStore } from "../store/useAppStore";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
-import { useKeyboardVisible } from "../hooks/useKeyboardVisible";
-
-const destinations = [
-  { label: "Início", href: "/" as const, icon: "home-outline" as const },
-  {
-    label: "Torneios",
-    href: "/tournaments" as const,
-    icon: "trophy-outline" as const,
-  },
-  {
-    label: "Perfil",
-    href: "/profile" as const,
-    icon: "person-outline" as const,
-  },
-];
+import { activeDestination, destinations } from "./navigation/destinations";
+import { FloatingNavigation } from "./navigation/FloatingNavigation";
+import { useNavigationClearance } from "./navigation/NavigationFrame";
 
 export function AppNavigation({
   placement,
@@ -36,25 +25,21 @@ export function AppNavigation({
   placement: "header" | "bottom";
 }) {
   const path = usePathname();
+  if (placement === "bottom") return <FloatingNavigation />;
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel="Navegação principal"
-      style={placement === "header" ? s.desktopNav : s.mobileNav}
+      style={s.desktopNav}
     >
-      {destinations.map((item) => {
-        const active =
-          item.href === "/"
-            ? path === "/"
-            : item.href === "/tournaments"
-              ? path.startsWith("/tournament") || path.startsWith("/match")
-              : path.startsWith("/profile");
+      {destinations.map((item, index) => {
+        const active = activeDestination(path) === index;
         return (
           <NavigationItem
             key={item.href}
             item={item}
             active={active}
-            mobile={placement === "bottom"}
+            current={path === item.href}
           />
         );
       })}
@@ -64,11 +49,11 @@ export function AppNavigation({
 function NavigationItem({
   item,
   active,
-  mobile,
+  current,
 }: {
   item: (typeof destinations)[number];
   active: boolean;
-  mobile: boolean;
+  current: boolean;
 }) {
   const [focused, setFocused] = useState(false),
     [hovered, setHovered] = useState(false);
@@ -78,38 +63,29 @@ function NavigationItem({
       accessibilityLabel={item.label}
       accessibilityState={{ selected: active }}
       aria-selected={active}
-      onPress={() => router.navigate(item.href)}
+      onPress={() => {
+        if (!current) router.navigate(item.href);
+      }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [
         s.navItem,
-        mobile && s.navMobile,
         hovered && { backgroundColor: colors.backgroundSecondary },
         focused && { borderColor: colors.primaryDark },
         pressed && { opacity: tokens.interaction.pressedOpacity },
       ]}
     >
-      {mobile && (
-        <Icon
-          name={item.icon}
-          size={tokens.icon.md}
-          color={active ? colors.primaryDark : colors.muted}
-        />
-      )}
       <Text
-        variant={mobile ? "caption" : "body"}
+        variant="body"
         color={active ? colors.primaryDark : colors.muted}
         style={{ fontFamily: active ? fonts.bold : fonts.medium }}
       >
         {item.label}
       </Text>
       {active && (
-        <View
-          pointerEvents="none"
-          style={[s.activeMarker, mobile ? { top: 0 } : { bottom: 0 }]}
-        />
+        <View pointerEvents="none" style={[s.activeMarker, { bottom: 0 }]} />
       )}
     </Pressable>
   );
@@ -178,13 +154,18 @@ export function AppHeader() {
 }
 
 export function ScreenContainer({ children }: { children: ReactNode }) {
+  const clearance = useNavigationClearance();
   const cloud = useLocalSearchParams<{ source?: string }>().source === "cloud";
   const { desktop, padding } = useResponsiveLayout(),
     insets = useSafeAreaInsets(),
     error = useAppStore((s) => s.storageError);
   return (
     <ScrollView
-      style={{ flex: 1 }}
+      style={[
+        { flex: 1 },
+        Platform.OS === "web" &&
+          ({ scrollPaddingBottom: clearance } as ViewStyle),
+      ]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       contentContainerStyle={{ flexGrow: 1 }}
@@ -196,6 +177,7 @@ export function ScreenContainer({ children }: { children: ReactNode }) {
             paddingLeft: padding + insets.left,
             paddingRight: padding + insets.right,
             paddingTop: desktop ? tokens.spacing.page : tokens.spacing.lg,
+            paddingBottom: Math.max(tokens.spacing.lg, clearance),
           },
         ]}
       >
@@ -221,9 +203,6 @@ export function ScreenContainer({ children }: { children: ReactNode }) {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { desktop } = useResponsiveLayout(),
-    insets = useSafeAreaInsets(),
-    keyboardVisible = useKeyboardVisible();
   return (
     <KeyboardAvoidingView
       style={s.root}
@@ -232,20 +211,6 @@ export function Shell({ children }: { children: ReactNode }) {
     >
       <AppHeader />
       <ScreenContainer>{children}</ScreenContainer>
-      {!desktop && !keyboardVisible && (
-        <View
-          style={[
-            s.bottomSurface,
-            {
-              paddingBottom: Math.max(insets.bottom, tokens.spacing.sm),
-              paddingLeft: insets.left,
-              paddingRight: insets.right,
-            },
-          ]}
-        >
-          <AppNavigation placement="bottom" />
-        </View>
-      )}
     </KeyboardAvoidingView>
   );
 }
@@ -273,7 +238,6 @@ const s = StyleSheet.create({
     height: "100%",
     gap: tokens.spacing.sm,
   },
-  mobileNav: { flexDirection: "row", width: "100%" },
   navItem: {
     minHeight: tokens.dimensions.button,
     paddingHorizontal: tokens.spacing.section,
@@ -285,7 +249,6 @@ const s = StyleSheet.create({
     borderColor: colors.transparent,
     borderRadius: tokens.radius.sm,
   },
-  navMobile: { flex: 1, paddingVertical: tokens.spacing.sm },
   activeMarker: {
     position: "absolute",
     width: 20,
@@ -322,11 +285,5 @@ const s = StyleSheet.create({
     borderTopColor: colors.border,
     justifyContent: "space-between",
     gap: tokens.spacing.sm,
-  },
-  bottomSurface: {
-    backgroundColor: colors.surface,
-    borderTopWidth: tokens.border.thin,
-    borderTopColor: colors.border,
-    paddingTop: tokens.spacing.xs,
   },
 });

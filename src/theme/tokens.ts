@@ -73,6 +73,17 @@ export const tokens = {
   border: { thin: 1, focus: 2, emphasis: 3 },
   icon: { sm: 16, md: 20, lg: 28 },
   shadow: { opacity: 0.04, radius: 8 },
+  navigation: {
+    height: 74,
+    itemHeight: 60,
+    padding: 6,
+    sideGap: 16,
+    bottomGap: 12,
+    contentGap: 16,
+    maxWidth: 420,
+    iconSize: 22,
+    shadow: "0px 6px 20px rgba(0, 0, 0, 0.18)",
+  },
   dimensions: {
     touch: 44,
     button: 48,

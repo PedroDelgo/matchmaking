@@ -47,6 +47,8 @@ jest.mock("react-native-reanimated", () => {
     withSequence: (...values: unknown[]) => values[values.length - 1],
     withDelay: (_delay: number, value: unknown) => value,
     cancelAnimation: jest.fn(),
+    interpolateColor: (value: number, _input: number[], output: string[]) =>
+      output[value >= 0.5 ? output.length - 1 : 0],
     Easing: {
       in: (value: unknown) => value,
       out: (value: unknown) => value,

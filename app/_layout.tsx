@@ -17,6 +17,7 @@ import { colors, tokens } from "../src/theme/tokens";
 import { FontContext } from "../src/theme/FontContext";
 import { AuthProvider } from "../src/features/auth/AuthProvider";
 import { RemoteTournamentProvider } from "../src/features/tournaments/remote/RemoteProvider";
+import { NavigationFrame } from "../src/components/navigation/NavigationFrame";
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
@@ -76,14 +77,16 @@ export default function RootLayout() {
                 <LoadingState />
               </View>
             ) : (
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                  animation: reduced ? "none" : "fade",
-                  animationDuration: tokens.motion.navigation,
-                }}
-              />
+              <NavigationFrame>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.background },
+                    animation: reduced ? "none" : "fade",
+                    animationDuration: tokens.motion.navigation,
+                  }}
+                />
+              </NavigationFrame>
             )}
           </FontContext.Provider>
         </RemoteTournamentProvider>

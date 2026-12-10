@@ -43,3 +43,9 @@ A direção existente foi mantida. Refero retornou `NO_SUBSCRIPTION`; a referên
 - Logo, motion existente, navegação fixa, fluxos de criação e dados reais foram preservados.
 
 Auditoria por requisito, evidências e limitações em [continuidade da Fase 2](phase-2-visual-continuity.md).
+
+## Fase 3 — navegação flutuante de 09/12, com fechamento em 10/12/2026
+
+Mantida a identidade oficial: cápsula grafite opaca, seleção laranja, Inter e Ionicons existentes, borda/sombra discretas. Refero retornou `NO_SUBSCRIPTION` nesta pesquisa; briefing, logo/sistema atual e guias locais de craft/motion são as fontes efetivas. Apple inspira continuidade e acabamento, sem copiar sua identidade ou introduzir blur.
+
+Abaixo de 960 px a cápsula centralizada tem margens laterais/inferiores e largura máxima de 420 px; desktop mantém o cabeçalho. O indicador é persistente entre rotas e usa os timings existentes, com reduced motion. Foco de edição oculta a barra na web; safe area e altura medida determinam uma única reserva no conteúdo. Rotas de Auth pertencem a Perfil e convites a Torneios; ações de criar continuam fora das abas. Seleção vem exclusivamente da rota. Arquitetura, provas e limites em [continuidade da Fase 3](phase-3-floating-navigation.md).

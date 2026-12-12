@@ -172,7 +172,12 @@ export function LobbyScreen() {
       await checkpoint(true);
       if (!drawingRef.current) return;
       if (ready && reduced) finishDrawing();
-      else setDrawing(true);
+      else {
+        // Prepare the destination behind the presentation. The route is not
+        // focused until completion, so its focus-based data retention waits.
+        router.prefetch(source.href("bracket"));
+        setDrawing(true);
+      }
     } catch (e) {
       drawingRef.current = false;
       setError((e as Error).message);

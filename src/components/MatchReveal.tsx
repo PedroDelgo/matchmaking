@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useState } from "react";
 import {
   Modal,
   ScrollView,
@@ -7,96 +7,85 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, {
-  FadeInDown,
-  ZoomIn,
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import type {
   Participant,
   Tournament,
 } from "../features/tournaments/domain/types";
 import { useCompetitionSequence } from "../hooks/useCompetitionSequence";
-import { getDrawSequence, motion } from "../theme/motion";
+import { useMotionProgress } from "../hooks/useMotionProgress";
+import { getDrawSequence, motion, sequenceDuration } from "../theme/motion";
 import { colors, tokens } from "../theme/tokens";
-import { Avatar, Button, Text } from "./ui";
+import { Avatar, Text } from "./ui";
 
-function Entrant({
+function Contender({
   participant,
   index,
+  reverse,
+  forming,
   compact,
-  shuffling,
   reduced,
 }: {
-  participant: Participant;
+  participant?: Participant;
   index: number;
+  reverse?: boolean;
+  forming: boolean;
   compact: boolean;
-  shuffling: boolean;
   reduced: boolean;
 }) {
-  const offset = useSharedValue(0);
-  useEffect(() => {
-    if (!shuffling || reduced) {
-      offset.set(0);
-      return;
-    }
-    const direction = index % 2 === 0 ? 1 : -1;
-    const duration = motion.draw.shuffling / 3;
-    offset.set(
-      withSequence(
-        withTiming(direction * motion.distance.shuffle, {
-          duration,
-          easing: motion.easing.standard,
-        }),
-        withTiming(-direction * motion.distance.shuffle, {
-          duration,
-          easing: motion.easing.standard,
-        }),
-        withTiming(0, { duration, easing: motion.easing.enter }),
-      ),
-    );
-    return () => cancelAnimation(offset);
-  }, [index, offset, reduced, shuffling]);
-  const animatedStyle = useAnimatedStyle(() => ({
+  const entry = useMotionProgress({
+    delay: index * (compact ? 12 : 24),
+    duration: 220,
+    reduced,
+  });
+  const position = useMotionProgress({
+    value: forming ? 1 : 0,
+    duration: motion.draw.shuffling,
+    reduced,
+    easing: motion.easing.standard,
+  });
+  const style = useAnimatedStyle(() => ({
+    opacity: entry.get(),
     transform: [
-      { translateX: offset.get() },
+      { translateX: (1 - position.get()) * (reverse ? 16 : -16) },
       {
-        scale:
-          1 -
-          (Math.abs(offset.get()) / motion.distance.shuffle) *
-            (motion.scale.selected - 1),
+        translateY:
+          (1 - entry.get()) * 16 + (1 - position.get()) * (reverse ? 6 : -6),
       },
+      { scale: 0.96 + position.get() * 0.04 },
     ],
   }));
   return (
     <Animated.View
-      entering={
-        reduced ? undefined : FadeInDown.duration(motion.duration.transition)
-      }
-      style={{ width: compact ? "25%" : "50%" }}
+      accessible
+      accessibilityLabel={`Participante ${index + 1}: ${participant?.displayName ?? "Indisponível"}`}
+      style={[
+        s.contender,
+        compact
+          ? {
+              flex: 0,
+              minHeight: 24,
+              width: "100%",
+              flexDirection: "row",
+              padding: 0,
+            }
+          : { padding: 8 },
+        style,
+      ]}
     >
-      <Animated.View
-        accessible
-        accessibilityLabel={`Participante ${index + 1}: ${participant.displayName}`}
-        style={[styles.entrant, { width: "100%" }, animatedStyle]}
+      <Avatar name={participant?.displayName ?? "?"} size={compact ? 24 : 36} />
+      <Text
+        color={colors.white}
+        numberOfLines={2}
+        style={{
+          textAlign: compact ? "left" : "center",
+          flex: compact ? 1 : undefined,
+          fontSize: compact ? 12 : 14,
+          lineHeight: compact ? 16 : 21,
+        }}
       >
-        <View style={styles.avatarRing}>
-          <Avatar name={participant.displayName} size={compact ? 40 : 64} />
-        </View>
-        <Text
-          variant="caption"
-          color={colors.white}
-          numberOfLines={2}
-          style={{ textAlign: "center" }}
-        >
-          {participant.displayName}
-        </Text>
-      </Animated.View>
+        {participant?.displayName ?? "Participante indisponível"}
+      </Text>
     </Animated.View>
   );
 }
@@ -105,119 +94,105 @@ function MatchPair({
   first,
   second,
   index,
-  capacity,
+  forming,
+  revealed,
+  compact,
   reduced,
 }: {
-  first: Participant | undefined;
-  second: Participant | undefined;
+  first?: Participant;
+  second?: Participant;
   index: number;
-  capacity: Tournament["capacity"];
+  forming: boolean;
+  revealed: boolean;
+  compact: boolean;
   reduced: boolean;
 }) {
-  const delay =
-    index *
-    (capacity === 4 ? motion.duration.selection : tokens.motion.stagger);
+  const surface = useMotionProgress({
+    value: revealed ? 1 : 0,
+    delay: index * motion.stagger.pair,
+    duration: motion.duration.transition,
+    reduced,
+  });
+  const surfaceStyle = useAnimatedStyle(() => ({
+    opacity: surface.get(),
+    transform: [{ scale: 0.96 + surface.get() * 0.04 }],
+  }));
+  const lineStyle = useAnimatedStyle(() => ({
+    opacity: surface.get(),
+    transform: compact
+      ? [{ scaleY: surface.get() }]
+      : [{ scaleX: surface.get() }],
+  }));
   return (
-    <Animated.View
+    <View
       testID={`revealed-match-${index}`}
-      entering={
-        reduced
-          ? undefined
-          : FadeInDown.duration(motion.duration.transition).delay(delay)
-      }
-      style={styles.match}
+      style={[s.match, { padding: compact ? 8 : 12 }]}
     >
-      <Text
-        variant="label"
-        color={colors.inverseSecondary}
-        style={{ marginBottom: tokens.spacing.compact }}
-      >
-        CONFRONTO {String(index + 1).padStart(2, "0")}
-      </Text>
-      <View style={styles.pair}>
-        <Contender participant={first} delay={delay} reduced={reduced} />
-        <Animated.View
-          entering={
-            reduced
-              ? undefined
-              : ZoomIn.duration(motion.duration.transition).delay(delay)
-          }
+      <Animated.View
+        pointerEvents="none"
+        style={[s.matchSurface, surfaceStyle]}
+      />
+      <Animated.View style={surfaceStyle}>
+        <Text
+          variant="label"
+          color={colors.inverseMuted}
+          style={{ fontSize: compact ? 9 : 11, textAlign: "center" }}
         >
-          <Text variant="title" color={colors.primary} style={styles.versus}>
+          CONFRONTO {String(index + 1).padStart(2, "0")}
+        </Text>
+      </Animated.View>
+      <View style={[s.pair, compact && { flexDirection: "column" }]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            s.connector,
+            compact
+              ? {
+                  top: "15%",
+                  bottom: undefined,
+                  left: 12,
+                  right: undefined,
+                  width: 2,
+                  height: "70%",
+                }
+              : { top: 26 },
+            lineStyle,
+          ]}
+        />
+        <Contender
+          participant={first}
+          index={index * 2}
+          forming={forming}
+          compact={compact}
+          reduced={reduced}
+        />
+        <Animated.View style={surfaceStyle}>
+          <Text
+            variant="title"
+            color={colors.primary}
+            style={{
+              fontSize: compact ? 16 : 24,
+              lineHeight: compact ? 18 : 28,
+              backgroundColor: colors.surfaceDark,
+            }}
+          >
             VS
           </Text>
         </Animated.View>
         <Contender
           participant={second}
-          delay={delay}
-          reduced={reduced}
+          index={index * 2 + 1}
           reverse
+          forming={forming}
+          compact={compact}
+          reduced={reduced}
         />
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
-function Contender({
-  participant,
-  delay,
-  reduced,
-  reverse = false,
-}: {
-  participant: Participant | undefined;
-  delay: number;
-  reduced: boolean;
-  reverse?: boolean;
-}) {
-  const progress = useSharedValue(reduced ? 1 : 0);
-  useEffect(() => {
-    progress.set(
-      reduced
-        ? 1
-        : withDelay(
-            delay,
-            withTiming(1, {
-              duration: motion.duration.competition,
-              easing: motion.easing.enter,
-            }),
-          ),
-    );
-    return () => cancelAnimation(progress);
-  }, [delay, progress, reduced]);
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: progress.get(),
-    transform: [
-      {
-        translateX:
-          (1 - progress.get()) *
-          motion.distance.confrontation *
-          (reverse ? 1 : -1),
-      },
-      {
-        scale: motion.scale.impact + (1 - motion.scale.impact) * progress.get(),
-      },
-    ],
-  }));
-  return (
-    <Animated.View
-      style={[
-        styles.contender,
-        { alignItems: reverse ? "flex-end" : "flex-start" },
-        animatedStyle,
-      ]}
-    >
-      <Avatar name={participant?.displayName ?? "?"} size={36} />
-      <Text
-        color={colors.white}
-        style={{ textAlign: reverse ? "right" : "left", flexShrink: 1 }}
-      >
-        {participant?.displayName ?? "Participante indisponível"}
-      </Text>
-    </Animated.View>
-  );
-}
-
-/** Presentation of already-persisted matches. This component never performs a draw. */
+/** All identities/pairs come from the confirmed draw. No randomization or commands. */
 export function MatchReveal({
   tournament,
   reduced,
@@ -229,24 +204,39 @@ export function MatchReveal({
   ready?: boolean;
   onComplete: () => void;
 }) {
+  const [snapshot] = useState(tournament);
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
+  const steps = getDrawSequence(snapshot.capacity);
   const sequence = useCompetitionSequence({
-    runKey: tournament.id,
-    steps: getDrawSequence(tournament.capacity),
+    runKey: snapshot.id,
+    steps,
     reduced,
     ready,
     onComplete,
   });
-  const showingMatches =
-    sequence.phase === "revealing" ||
-    sequence.phase === "holding" ||
-    sequence.phase === "completed";
-  const matches = tournament.matches
+  const showingMatches = ["revealing", "holding", "completed"].includes(
+    sequence.phase,
+  );
+  const forming = sequence.phase !== "idle" && sequence.phase !== "preparing";
+  const matches = snapshot.matches
     .filter((match) => match.roundIndex === 0)
     .sort((a, b) => a.positionIndex - b.positionIndex);
-  const compact = tournament.capacity > 4;
-  const twoColumns = width >= tokens.breakpoints.tablet && fontScale < 1.6;
+  const compact =
+    snapshot.capacity === 16 &&
+    width < tokens.breakpoints.tablet &&
+    fontScale < 1.6;
+  const twoColumns =
+    fontScale < 1.6 && (compact || width >= tokens.breakpoints.tablet);
+  const progress = useMotionProgress({
+    value: ready ? 1 : 0,
+    duration: sequenceDuration(steps),
+    reduced,
+    easing: motion.easing.standard,
+  });
+  const progressStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: progress.get() }],
+  }));
   const title = showingMatches
     ? "O DESTINO DA DISPUTA."
     : sequence.phase === "shuffling"
@@ -258,29 +248,32 @@ export function MatchReveal({
       animationType={reduced ? "none" : "fade"}
       onRequestClose={sequence.cancel}
     >
-      <View testID="match-reveal" style={styles.screen}>
+      <View
+        testID="match-reveal"
+        aria-valuetext={sequence.phase}
+        style={s.screen}
+      >
         <View
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={styles.diagonal}
+          style={s.diagonal}
         />
         <ScrollView
-          style={{ flex: 1 }}
           contentContainerStyle={{
             flexGrow: 1,
             justifyContent: "center",
-            paddingTop: tokens.spacing.lg + insets.top,
-            paddingLeft: tokens.spacing.lg + insets.left,
-            paddingRight: tokens.spacing.lg + insets.right,
-            paddingBottom: tokens.spacing.lg,
+            paddingTop: 20 + insets.top,
+            paddingBottom: 20 + insets.bottom,
+            paddingLeft: 20 + insets.left,
+            paddingRight: 20 + insets.right,
           }}
         >
-          <View style={styles.content}>
-            <View style={styles.kicker}>
-              <View style={styles.rule} />
+          <View style={s.content}>
+            <View style={s.kicker}>
+              <View style={s.rule} />
               <Text variant="label" color={colors.primary}>
-                SORTEIO OFICIAL / {String(tournament.capacity).padStart(2, "0")}{" "}
+                SORTEIO OFICIAL / {String(snapshot.capacity).padStart(2, "0")}{" "}
                 JOGADORES
               </Text>
             </View>
@@ -289,209 +282,129 @@ export function MatchReveal({
               color={colors.white}
               accessibilityLiveRegion="polite"
               style={{
-                fontSize: width < 360 ? 40 : 52,
-                lineHeight: width < 360 ? 42 : 54,
-                maxWidth: 620,
+                fontSize: compact ? 32 : width < 360 ? 36 : 46,
+                lineHeight: compact ? 34 : width < 360 ? 38 : 48,
+                maxWidth: 680,
               }}
             >
               {title}
             </Text>
-            <Text color={colors.inverseSecondary} style={{ maxWidth: 520 }}>
-              {showingMatches
-                ? "Os confrontos estão definidos. Que vença o melhor."
-                : tournament.name}
-            </Text>
-            {showingMatches ? (
-              <View testID="match-reveal-pairs" style={styles.matches}>
-                {matches.map((match, index) => (
-                  <View
-                    key={match.id}
-                    style={{ width: twoColumns ? "48.5%" : "100%" }}
-                  >
-                    <MatchPair
-                      first={tournament.participants.find(
-                        (p) => p.id === match.participant1Id,
-                      )}
-                      second={tournament.participants.find(
-                        (p) => p.id === match.participant2Id,
-                      )}
-                      index={index}
-                      capacity={tournament.capacity}
-                      reduced={reduced}
-                    />
-                  </View>
-                ))}
-              </View>
-            ) : (
-              <View testID="match-reveal-entrants" style={styles.entrants}>
-                {tournament.participants.map((participant, index) => (
-                  <Entrant
-                    key={participant.id}
-                    participant={participant}
+            <Text color={colors.inverseMuted}>{snapshot.name}</Text>
+            <View
+              testID={
+                showingMatches ? "match-reveal-pairs" : "match-reveal-entrants"
+              }
+              style={s.matches}
+            >
+              {matches.map((match, index) => (
+                <View
+                  key={match.id}
+                  style={{ width: twoColumns ? "48%" : "100%" }}
+                >
+                  <MatchPair
+                    first={snapshot.participants.find(
+                      (p) => p.id === match.participant1Id,
+                    )}
+                    second={snapshot.participants.find(
+                      (p) => p.id === match.participant2Id,
+                    )}
                     index={index}
                     compact={compact}
-                    shuffling={sequence.phase === "shuffling"}
+                    forming={forming}
+                    revealed={showingMatches}
                     reduced={reduced}
                   />
-                ))}
-              </View>
-            )}
-            <View style={styles.phaseRow}>
-              {["preparing", "shuffling", "revealing"].map((phase, index) => (
-                <View
-                  key={phase}
-                  style={[
-                    styles.phaseMark,
-                    {
-                      backgroundColor:
-                        phase === sequence.phase ||
-                        sequence.phase === "completed" ||
-                        sequence.phase === "holding"
-                          ? colors.primary
-                          : colors.inverseBorder,
-                    },
-                  ]}
-                >
-                  <Text
-                    variant="label"
-                    color={
-                      phase === sequence.phase ||
-                      sequence.phase === "completed" ||
-                      sequence.phase === "holding"
-                        ? colors.ink
-                        : colors.inverseSecondary
-                    }
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </Text>
                 </View>
               ))}
-              <Text
-                variant="caption"
-                color={colors.inverseSecondary}
-                style={{ flex: 1 }}
-              >
+            </View>
+            <View style={{ gap: 12 }}>
+              <View style={s.progressTrack}>
+                <Animated.View style={[s.progress, progressStyle]} />
+              </View>
+              <Text variant="label" color={colors.inverseMuted}>
                 {showingMatches
                   ? "Confrontos definidos"
-                  : sequence.phase === "shuffling"
-                    ? "Preparando os pares"
+                  : forming
+                    ? "Os participantes encontram seus rivais"
                     : "A disputa vai começar"}
               </Text>
+              {showingMatches && (
+                <Text variant="caption" color={colors.primary}>
+                  PRIMEIRA RODADA · {snapshot.rounds[0]?.label}
+                </Text>
+              )}
             </View>
           </View>
         </ScrollView>
-        <View
-          style={[
-            styles.footer,
-            {
-              paddingBottom: tokens.spacing.lg + insets.bottom,
-              paddingLeft: tokens.spacing.lg + insets.left,
-              paddingRight: tokens.spacing.lg + insets.right,
-            },
-          ]}
-        >
-          <Button
-            label={
-              sequence.phase === "completed" || sequence.phase === "holding"
-                ? "Ver chaveamento"
-                : "Pular animação"
-            }
-            icon="arrow-forward"
-            onPress={sequence.skip}
-            style={{ width: "100%", maxWidth: 720 }}
-          />
-        </View>
       </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.ink, overflow: "hidden" },
+const s = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.surfaceContrast,
+    overflow: "hidden",
+  },
   diagonal: {
     position: "absolute",
-    right: -120,
     top: -100,
-    width: 220,
-    height: "130%",
-    backgroundColor: colors.inverseSurface,
+    bottom: -100,
+    right: -100,
+    width: "40%",
+    backgroundColor: colors.primary,
+    opacity: 0.06,
     transform: [{ skewX: "-12deg" }],
   },
-  content: {
-    alignSelf: "center",
-    width: "100%",
-    maxWidth: 920,
-    gap: tokens.spacing.lg,
-  },
+  content: { alignSelf: "center", width: "100%", maxWidth: 920, gap: 16 },
   kicker: {
     flexDirection: "row",
     alignItems: "center",
-    gap: tokens.spacing.sm,
+    gap: 8,
     flexWrap: "wrap",
   },
   rule: { width: 28, height: 3, backgroundColor: colors.primary },
-  entrants: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    maxWidth: 620,
-    alignSelf: "center",
-    width: "100%",
-    paddingVertical: tokens.spacing.sm,
-  },
-  entrant: {
-    alignItems: "center",
-    gap: tokens.spacing.sm,
-    padding: tokens.spacing.xs,
-    minHeight: 108,
-  },
-  avatarRing: {
-    padding: 4,
-    borderWidth: 1,
-    borderColor: colors.inverseBorder,
-    borderRadius: tokens.radius.full,
-  },
   matches: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    gap: tokens.spacing.compact,
+    gap: 10,
+    paddingVertical: 8,
   },
-  match: {
-    padding: tokens.spacing.md,
-    backgroundColor: colors.inverseSurface,
+  match: { position: "relative", gap: 6 },
+  matchSurface: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: tokens.radius.md,
+    backgroundColor: colors.surfaceDark,
     borderWidth: 1,
     borderColor: colors.inverseBorder,
-    borderLeftColor: colors.primary,
-    borderLeftWidth: tokens.border.emphasis,
-    borderRadius: tokens.radius.sm,
+    borderTopWidth: 2,
+    borderTopColor: colors.primary,
   },
-  pair: { flexDirection: "row", alignItems: "center", gap: tokens.spacing.sm },
+  pair: { flexDirection: "row", alignItems: "center", gap: 4 },
   contender: {
     flex: 1,
-    gap: tokens.spacing.sm,
-    alignItems: "flex-start",
     minWidth: 0,
-  },
-  versus: {
-    fontSize: 34,
-    lineHeight: 36,
-    paddingHorizontal: tokens.spacing.xs,
-  },
-  phaseRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: tokens.spacing.sm,
-  },
-  phaseMark: {
-    width: 26,
-    height: 26,
     alignItems: "center",
     justifyContent: "center",
-    transform: [{ skewX: "-8deg" }],
+    gap: 6,
   },
-  footer: {
-    alignItems: "center",
-    paddingTop: tokens.spacing.compact,
-    backgroundColor: colors.ink,
+  connector: {
+    position: "absolute",
+    left: "20%",
+    right: "20%",
+    height: 2,
+    backgroundColor: colors.primary,
   },
+  progressTrack: {
+    height: 3,
+    backgroundColor: colors.inverseBorder,
+    overflow: "hidden",
+  },
+  progress: { height: 3, width: "100%", backgroundColor: colors.primary },
 });

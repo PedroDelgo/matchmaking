@@ -11,6 +11,7 @@ jest.mock("expo-router", () => ({
     push: jest.fn(),
     navigate: jest.fn(),
     dismissTo: jest.fn(),
+    prefetch: jest.fn(),
   },
   useLocalSearchParams: jest.fn(),
   useFocusEffect: jest.fn(),
@@ -55,6 +56,11 @@ test("sair da sala sem desmontá-la encerra o sorteio visual sem redirecionar ou
   const ui = await render(<LobbyScreen />);
   await fireEvent.press(ui.getByRole("button", { name: "Sortear confrontos" }));
   const saved = useAppStore.getState().tournaments[0];
+  expect(ExpoRouter.router.prefetch).toHaveBeenCalledTimes(1);
+  expect(ExpoRouter.router.prefetch).toHaveBeenCalledWith(
+    "/tournament/focus-cup/bracket",
+  );
+  expect(ExpoRouter.router.replace).not.toHaveBeenCalled();
   const modal = ui.container.queryAll(
     (node) => node.type === "Modal" && node.props.visible,
   )[0];

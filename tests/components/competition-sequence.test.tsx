@@ -2,7 +2,12 @@ import { act, renderHook } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 import { useCompetitionSequence } from "../../src/hooks/useCompetitionSequence";
 import { useMotionPreference } from "../../src/hooks/useReducedMotion";
-import { championSequence, getDrawSequence } from "../../src/theme/motion";
+import {
+  championSequence,
+  getDrawSequence,
+  motion,
+  sequenceDuration,
+} from "../../src/theme/motion";
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
@@ -23,9 +28,15 @@ test.each([4, 8, 16] as const)(
       }),
     );
     expect(ui.result.current.phase).toBe("preparing");
-    await act(() => jest.advanceTimersByTime(650));
+    expect(sequenceDuration(getDrawSequence(capacity))).toBeGreaterThanOrEqual(
+      3000,
+    );
+    expect(sequenceDuration(getDrawSequence(capacity))).toBeLessThanOrEqual(
+      5000,
+    );
+    await act(() => jest.advanceTimersByTime(motion.draw.preparing));
     expect(ui.result.current.phase).toBe("shuffling");
-    await act(() => jest.advanceTimersByTime(750));
+    await act(() => jest.advanceTimersByTime(motion.draw.shuffling));
     expect(ui.result.current.phase).toBe("revealing");
     await act(() => jest.advanceTimersByTime(4000));
     expect(ui.result.current.phase).toBe("completed");

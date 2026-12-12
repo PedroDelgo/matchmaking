@@ -8,6 +8,12 @@ import type {
   TournamentCapacity,
 } from "../src/features/tournaments/domain/types";
 import { tournamentFixture } from "../tests/fixtures/tournaments";
+import {
+  observePresentation,
+  attachPresentationAudit,
+} from "./helpers/motion-audit";
+
+test.use({ video: { mode: "on", size: { width: 390, height: 844 } } });
 
 const storageKey = "matchmaking-local-v1";
 function room(capacity: TournamentCapacity) {
@@ -88,10 +94,11 @@ async function expectOpaque(target: Locator) {
 }
 
 for (const capacity of [4, 8, 16] as const) {
-  test(`Match Reveal ${capacity}: a apresentação usa o sorteio salvo e pular mantém cada confronto`, async ({
+  test(`Match Reveal ${capacity}: apresentação automática preserva cada confronto salvo`, async ({
     page,
   }, info) => {
     const errors = monitor(page);
+    await observePresentation(page, "match-reveal");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const tournament = room(capacity);
     await seed(page, tournament);
@@ -115,18 +122,47 @@ for (const capacity of [4, 8, 16] as const) {
         .filter((match) => match.roundIndex === 0)
         .flatMap((match) => [match.participant1Id, match.participant2Id]),
     );
-    await expectOpaque(page.getByTestId("match-reveal"));
+    await expect(
+      page.getByRole("button", { name: "Pular animação", exact: true }),
+    ).toHaveCount(0);
+    const pairs = page.getByTestId("match-reveal-pairs");
+    await expect(pairs).toBeVisible();
+    await expectOpaque(pairs);
+    if (capacity === 16 || page.viewportSize()!.width >= 720) {
+      const first = await pairs.getByTestId("revealed-match-0").boundingBox();
+      const second = await pairs.getByTestId("revealed-match-1").boundingBox();
+      expect(Math.abs(first!.y - second!.y)).toBeLessThanOrEqual(1);
+    }
+    for (const [index, match] of saved.matches
+      .filter((item) => item.roundIndex === 0)
+      .entries()) {
+      const pair = pairs.getByTestId(`revealed-match-${index}`);
+      for (const id of [match.participant1Id, match.participant2Id]) {
+        await expect(
+          pair.getByText(
+            saved.participants.find((p) => p.id === id)!.displayName,
+            { exact: true },
+          ),
+        ).toBeVisible();
+      }
+      const bounds = await pair.boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
+        page.viewportSize()!.width + 1,
+      );
+    }
     await page.screenshot({
       path: `.artifacts/stage4-draw-${capacity}-${info.project.name}.png`,
     });
-    await page
-      .getByRole("button", { name: "Pular animação", exact: true })
-      .click();
+    await page.screenshot({
+      path: `.artifacts/phase4-motion/screenshots/opening/${page.viewportSize()!.width}/pairs-${capacity}.png`,
+    });
     await expect(
       page.getByText("O caminho até o troféu", { exact: true }),
     ).toBeVisible();
     expect(await persisted(page)).toEqual(saved);
     await expect(page.getByTestId("match-reveal")).toHaveCount(0);
+    await attachPresentationAudit(page, info, 3700, 5500);
     expect(errors).toEqual([]);
   });
 }
@@ -308,9 +344,9 @@ test("navegar para fora da sala encerra a apresentação e não redireciona depo
     page.getByText("Perfil de competidor", { exact: true }),
   ).toBeVisible();
   await expect(page.getByTestId("match-reveal")).toHaveCount(0);
-  // The longest draw lasts 3450ms. Waiting beyond it detects a stale navigation
+  // The longest draw lasts 4400ms. Waiting beyond it detects a stale navigation
   // timer that could silently take the user away from their chosen destination.
-  await page.waitForTimeout(4000);
+  await page.waitForTimeout(5000);
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByTestId("match-reveal")).toHaveCount(0);
   expect(await persisted(page)).toEqual(saved);

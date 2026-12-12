@@ -33,12 +33,12 @@ export const motion = {
   },
   feedback: { winner: 460, progression: 520, score: 240 },
   draw: {
-    preparing: 650,
-    shuffling: 750,
-    reveal4: 1500,
-    reveal8: 1400,
-    reveal16: 1800,
-    settle: 250,
+    preparing: 550,
+    shuffling: 1050,
+    reveal4: 1800,
+    reveal8: 2050,
+    reveal16: 2400,
+    settle: 400,
   },
 } as const;
 

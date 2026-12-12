@@ -74,6 +74,7 @@ jest.mock("expo-router", () => ({
     replace: jest.fn(),
     navigate: jest.fn(),
     dismissTo: jest.fn(),
+    prefetch: jest.fn(),
   },
   usePathname: jest.fn(() => "/"),
   useLocalSearchParams: jest.fn(() => ({})),

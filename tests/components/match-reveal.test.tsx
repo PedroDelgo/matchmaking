@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 test.each([4, 8, 16] as const)(
-  "sorteio de %i executa uma vez e pular preserva os confrontos já persistidos",
+  "sorteio de %i executa uma vez e conclusão automática preserva os confrontos já persistidos",
   async (capacity) => {
     const tournament = fullRoom(capacity);
     const start = jest.fn(realStart);
@@ -67,7 +67,7 @@ test.each([4, 8, 16] as const)(
     const matches = saved.matches.map((match) => ({ ...match }));
     expect(start).toHaveBeenCalledTimes(1);
     expect(new Set(order).size).toBe(capacity);
-    await fireEvent.press(ui.getByRole("button", { name: "Pular animação" }));
+    expect(ui.queryByRole("button", { name: "Pular animação" })).toBeNull();
     await act(() => jest.advanceTimersByTime(10000));
     expect(router.replace).toHaveBeenCalledTimes(1);
     expect(router.replace).toHaveBeenCalledWith(
@@ -78,7 +78,7 @@ test.each([4, 8, 16] as const)(
   },
 );
 
-test("as fases apresentam os pares reais e encerrar, pular e voltar competem por uma única conclusão", async () => {
+test("as fases apresentam os pares reais e voltar concorre com o timer por uma única conclusão", async () => {
   const tournament = startTournament(fullRoom(8), () => 0.999);
   const complete = jest.fn();
   const ui = await render(
@@ -110,11 +110,10 @@ test("as fases apresentam os pares reais e encerrar, pular e voltar competem por
   const modal = ui.container.queryAll(
     (node) => node.type === "Modal" && node.props.visible,
   )[0];
-  const skip = ui.getByRole("button", { name: "Pular animação" }).props.onClick;
+  expect(ui.queryByRole("button", { name: "Pular animação" })).toBeNull();
   await act(() => {
-    skip();
     modal.props.onRequestClose();
-    skip();
+    modal.props.onRequestClose();
   });
   await act(() => jest.advanceTimersByTime(10000));
   expect(complete).toHaveBeenCalledTimes(1);
@@ -133,19 +132,31 @@ test("a sequência termina automaticamente, e rerenderização não a reinicia",
   await act(() => jest.advanceTimersByTime(motion.draw.preparing));
   await ui.rerender(
     <MatchReveal
-      tournament={{ ...tournament }}
+      tournament={{
+        ...tournament,
+        participants: tournament.participants.map((p) => ({
+          ...p,
+          displayName: `Atualizado ${p.displayName}`,
+        })),
+        matches: [...tournament.matches].reverse(),
+      }}
       reduced={false}
       onComplete={complete}
     />,
   );
   expect(ui.getByText("TODO MUNDO NO JOGO.")).toBeTruthy();
+  expect(ui.getByText(tournament.participants[0].displayName)).toBeTruthy();
+  expect(
+    ui.queryByText(`Atualizado ${tournament.participants[0].displayName}`),
+  ).toBeNull();
   await act(() => jest.advanceTimersByTime(motion.draw.shuffling));
   expect(ui.getAllByTestId(/^revealed-match-/)).toHaveLength(8);
   for (const step of getDrawSequence(16).slice(2)) {
     await act(() => jest.advanceTimersByTime(step.duration));
     if (step.phase === "revealing") {
       expect(ui.getAllByTestId(/^revealed-match-/)).toHaveLength(8);
-      expect(ui.getByRole("button", { name: "Ver chaveamento" })).toBeEnabled();
+      expect(ui.getByText("Confrontos definidos")).toBeTruthy();
+      expect(ui.queryAllByRole("button")).toHaveLength(0);
     }
   }
   expect(complete).toHaveBeenCalledTimes(1);

@@ -155,7 +155,7 @@ test("cria, sorteia, conclui, recarrega e corrige um campeonato", async ({
   expect(errors).toEqual([]);
 });
 
-test("sorteio de 16 tem animação pulável e ordem persistida", async ({
+test("sorteio de 16 tem apresentação automática sem pular e ordem persistida", async ({
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -179,18 +179,16 @@ test("sorteio de 16 tem animação pulável e ordem persistida", async ({
   await page
     .getByRole("button", { name: "Sortear confrontos", exact: true })
     .click();
+  await expect(page.getByTestId("match-reveal")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Pular animação", exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   const order = (await persisted(page)).tournaments[0].drawOrder;
   // Capture the presentation after the Modal fade, while card reveals continue.
   await page.waitForTimeout(600);
   await page.screenshot({
     path: `.artifacts/draw-${testInfo.project.name}.png`,
   });
-  await page
-    .getByRole("button", { name: "Pular animação", exact: true })
-    .click();
   await expect(
     page.getByText("O caminho até o troféu", { exact: true }),
   ).toBeVisible();

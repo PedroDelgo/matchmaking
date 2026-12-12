@@ -1,8 +1,57 @@
 # Fase 3 — Floating Bottom Navigation
 
-Início: 09/12/2026. Auditoria de retomada e fechamento: 10/12/2026. Escopo: navegador local em 320, 375, 390, 768 e 1440 px. Sem push, merge em main, deploy, builds nativos ou testes físicos.
+Início: 09/12/2026. Fechamento original: 10/12/2026. Nova auditoria de recuperação: 11/12/2026. Escopo: navegador local em 320, 375, 390, 768 e 1440 px. Sem push, merge em main, deploy, builds nativos ou testes físicos nas sessões aqui registradas.
 
 **Concluída no escopo web local:** 250 Jest, 75 casos de regressão local, 25 específicos da navegação e 80/80 integrados aprovados. Foram geradas e revisadas 60 capturas finais. Os relatórios abaixo preservam também as falhas corrigidas das tentativas anteriores.
+
+## Nova recuperação — 11/12/2026
+
+O pedido de continuar uma sessão interrompida encontrou a implementação e seu fechamento já versionados. Entrada: `main`, HEAD `5d09889`, worktree limpo, sem merge interrompido ou alterações não commitadas. Foram conferidos os 15 commits recentes e todas as branches. `main`, `origin/main`, `feat/floating-navigation-phase3` e sua referência remota já apontavam para o mesmo `5d09889`. Isso é o estado encontrado, sem inferência sobre como essas referências avançaram desde o fechamento anterior. Esta sessão continuou na branch existente `feat/floating-navigation-phase3`; não criou branch, merge, rebase ou push.
+
+Os três commits da Fase 3 foram preservados: `789b1a3` (implementação), `9a93f1d` (testes) e `5d09889` (documentação). O diff entre o commit testado `9a93f1d` e o HEAD de entrada contém somente README e dois documentos. Os relatórios anteriores foram lidos diretamente, incluindo `playwright-integrated-final.json` com 80 casos aprovados, zero falhas/skips/flaky e `integrated-final-run.json` com exit 0. Esses resultados pertencem à sessão anterior.
+
+| Requisito auditado | Estado encontrado | Tratamento nesta retomada |
+| --- | --- | --- |
+| Cápsula grafite/laranja, ícones, contraste e desktop | Implementado, com testes anteriores | Preservado e submetido à nova validação web |
+| Indicador persistente, rota real, interrupção e reduced motion | Implementado | Preservado; sem estado paralelo de seleção |
+| Safe area, altura medida, teclado, rolagem e modais | Implementado no escopo controlado | Preservado e novamente exercitado no navegador |
+| Rotas, retorno, rascunhos e torneios locais | Implementado | Preservado; sem mudanças nos providers, store ou parâmetros |
+| Auth, nuvem, convites, checkpoints e Realtime | Implementado e coberto pelo gate anterior de 80/80 | Código conferido; nenhuma mudança funcional nesta sessão |
+| Evidência de edição com viewport reduzida | Parcial: a captura podia ocorrer depois de perder foco por rolagem | Fixture corrigida para exigir edição focada e cápsula oculta |
+| Recuperação da documentação e do estado atual do Git | Parcial: o estado final descrito era o de 10/12 | Atualizado com a entrada e as provas de 11/12 |
+| Aparelhos, leitores de tela e outros navegadores | Não homologados neste escopo | Permanecem homologações separadas |
+
+Foram relidos a continuidade da Fase 2, este documento, Shell/AppNavigation, os módulos de navegação, layout raiz, tokens, motion, hook de teclado e testes. Não foi demonstrado componente duplicado, funcionalidade incompleta ou bug no aplicativo. Não houve reimplementação. A revisão visual encontrou a lacuna na fixture descrita abaixo; a política de ocultar durante foco em campos foi mantida conforme o contrato existente.
+
+Refero Design foi consultado novamente e retornou `NO_SUBSCRIPTION`. A referência travada permanece o sistema já implementado: cápsula grafite opaca, laranja na seleção, Inter/Ionicons existentes, logo original e navegação de desktop no cabeçalho. Os guias locais de motion, craft e revisão visual foram consultados. Nenhuma tela nova do catálogo foi inspecionada, e nenhuma direção visual nova foi introduzida.
+
+TypeScript do app/backend, ESLint, a suíte completa **250/250 Jest em 37/37 suítes** e uma nova exportação web passaram nesta sessão. O export usa a API estável `http://127.0.0.1:8090`. A matriz local completa passou **100/100**, zero falhas/skips/flaky, em cerca de **7,9 minutos**, exit 0. São 75 casos existentes e 25 específicos da navegação, nas cinco larguras.
+
+A inspeção da captura `create-editing-keyboard-viewport.png` revelou que a rolagem da simulação podia retirar o foco antes da imagem. A política existente `keyboardDismissMode="on-drag"` do ScrollView web também chama blur no encerramento da rolagem; uma prova isolada confirmou campo focado/barra oculta antes do scroll, campo sem foco/barra visível depois e ocultação correta ao refocar. Isso não demonstra defeito na navegação, mas tornava a evidência de edição incompleta. A fixture agora aguarda os 100 ms do encerramento de scroll da biblioteca, usando margem de 50 ms, refoca com `preventScroll` e exige foco e ausência da cápsula mobile **antes e depois** da captura. Nenhuma asserção anterior foi removida, e a política do aplicativo permaneceu intacta.
+
+A primeira repetição dos 25 casos após esse reforço teve **24 aprovações e uma falha**, sem skips/flaky. O cenário de participantes em 390 px acionava `page.goBack()` imediatamente após o clique em Perfil, antes de a navegação registrar a entrada no histórico. O trace comprova retorno a **`about:blank`**, não perda do apelido no lobby. O teste passou a exigir URL `/profile` e seleção de Perfil antes de Voltar, e URL exata do lobby e seleção de Torneios depois. O mesmo contrato foi acrescentado ao retorno para criação. A asserção do apelido em edição permanece intacta. Relatório, screenshot e trace da falha foram preservados em `navigation.json`, `navigation.log` e `navigation-traces/`.
+
+Após esses ajustes, o recorte completo de navegação passou **25/25**, zero falhas/skips/flaky ou erros globais, exit 0, em cerca de **1,3 minuto**. TypeScript do app e lint passaram novamente. A matriz inicial de 100 e esse recorte final são execuções separadas: a cobertura final consiste nos 75 casos de regressão existentes e nos 25 casos de navegação reforçados, sem somar repetições como novos casos.
+
+| Verificação nova de 11/12 | Resultado |
+| --- | --- |
+| TypeScript app/backend, ESLint e export web | Aprovados; app/lint repetidos depois dos ajustes nos testes |
+| Jest completo | **250/250**, **37/37 suítes** |
+| Matriz local antes do reforço de fixture | **100/100**, zero falhas/skips/flaky |
+| Primeira repetição da navegação | **24/25**; falha de sincronização do histórico preservada e corrigida |
+| Navegação após todos os ajustes | **25/25**, zero falhas/skips/flaky |
+| Capturas finais | **60**, 12 em cada largura |
+| Gate integrado Auth/cloud/invites/Realtime | Resultado anterior **80/80** conferido; não executado nesta retomada |
+
+As evidências desta retomada ficam separadas em `.artifacts/phase3-recovery-20261211/`, já coberta pela regra existente da `.gitignore`. `audit.json` registra os commits e referências; os logs de qualidade e `jest.json` registram as novas execuções. `playwright.json`, `playwright.log` e `playwright-run.json` preservam a matriz de 100 casos anterior ao reforço da fixture; `screenshots/` mantém suas capturas. Antes da captura, as 60 imagens da retomada anterior foram copiadas para `prior-after/`, preservando sua procedência. `keyboard-probe.json`/`.png` registram o diagnóstico. Nenhum backup, imagem ou script operacional é versionado.
+
+`navigation-final.json`, `navigation-final.log` e `navigation-final-run.json` registram os 25 casos finais. `final/{320,375,390,768,1440}/` contém as **60 capturas finais**, todas renovadas por essa execução. Foram inspecionadas Home nas cinco larguras, Perfil/participantes/modal em 375, criação com safe area em 320/768, chaveamento em 320/390, estatísticas em 390/1440, rodapé em 320/768 e as imagens corrigidas de edição em 375/390/768. A Home anterior à Fase 3 e as capturas da retomada anterior foram usadas como comparação. A comparação SHA-256 encontrou **53/60 imagens idênticas** à retomada anterior; o manifesto e os resultados separados ficam em `validation-summary.json`. A viewport de 430 px e os insets continuam simulações no navegador; nenhuma captura representa teclado nativo ou homologação em aparelho.
+
+Nenhuma operação de banco, migration, mudança de serviço/volume, build nativo ou teste físico pertence a esta retomada. O gate integrado não é repetido sobre código funcional inalterado; suas 80 aprovações anteriores não são somadas aos testes novos. As alterações versionadas desta retomada se restringem a `e2e/floating-navigation.spec.ts`, `README.md` e este documento. A pendência era recuperar e conferir a entrega existente, completar a evidência de edição, renovar as provas locais e atualizar o relato do Git.
+
+**A Fase 3 permanece concluída no escopo web local definido.** Não há funcionalidade pendente de implementação nesta fase. O próximo passo é a revisão visual da entrega e o planejamento da Fase 4 em escopo próprio; leitores de tela, Safari/Firefox e runtime/aparelhos nativos seguem como homologações separadas. Os comandos de reprodução da seção histórica abaixo continuam válidos; para repetir somente o recorte alterado, use `node node_modules/@playwright/test/cli.js test e2e/floating-navigation.spec.ts --reporter=list,json`, com o Chromium existente e o export web preparados conforme aquela seção.
+
+Commit novo de teste: **`2e8e1f0` — `test(ui): strengthen focused editing and back navigation evidence`**. README e esta continuidade integram **`docs: record phase three recovery verification`**. A branch de trabalho continua `feat/floating-navigation-phase3`; `main` permanece no `5d09889` encontrado na entrada. A conferência posterior ao commit documental registra status, referências e arquivos alterados em `git-final.json`, na pasta ignorada desta retomada, e no relatório final da conversa.
 
 ## Auditoria e direção antes da implementação
 
@@ -135,6 +184,6 @@ Logo, fontes, dependências/lockfile, Metro/Worklets, motor de torneios, Auth/si
 - `9a93f1d` — `test(ui): cover floating navigation across five web viewports`.
 - README, decisões e este relatório integram `docs: record phase three navigation and web validation`.
 
-Branch final: `feat/floating-navigation-phase3`. `main` continua em `0dcacb2`; sem merge/push. O fechamento verifica o worktree após o commit documental e registra o resultado no relatório final. Evidências e scripts operacionais permanecem ignorados pelo Git.
+Estado no fechamento de 10/12: branch `feat/floating-navigation-phase3`, com `main` em `0dcacb2`, sem merge/push naquela sessão. Na entrada de 11/12, ambas já apontavam para `5d09889`, conforme a nova auditoria acima. A retomada continua na branch existente e verifica o worktree após seu novo commit documental. Evidências e scripts operacionais permanecem ignorados pelo Git.
 
 Pendências de homologação mantidas: teclado físico/virtual e safe area em aparelhos reais, Safari/Firefox, leitor de tela e runtime Android/iOS. Não equivalem aos testes controlados de navegador/eventos nativos. Próxima etapa recomendada: revisar visualmente esta branch e planejar a Fase 4 de marca/momentos de competição descrita em `stage-6a4-product-evolution.md`, com pesquisa e escopo próprios. Intro, animação de início e celebração cinematográfica continuam sem implementação nesta fase. Nenhuma publicação ou merge automático é necessário para revisar esta branch.

@@ -594,6 +594,7 @@ function MatchContent({
                       setError(e);
                       if (!e) {
                         Keyboard.dismiss();
+                        if (isFinal) router.prefetch(source.href("champion"));
                         setConfirm(true);
                       }
                     }}

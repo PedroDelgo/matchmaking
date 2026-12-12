@@ -8,6 +8,7 @@ import { useReducedMotion } from "../../src/hooks/useReducedMotion";
 import { useAppStore } from "../../src/store/useAppStore";
 import { shareText } from "../../src/utils/share";
 import { tournamentFixture } from "../fixtures/tournaments";
+import { championPresentationHistory } from "../../src/features/brand/presentationHistory";
 
 jest.mock("../../src/hooks/useReducedMotion", () => {
   const useReducedMotion = jest.fn(() => true);
@@ -19,6 +20,7 @@ jest.mock("../../src/hooks/useReducedMotion", () => {
 jest.mock("../../src/utils/share", () => ({ shareText: jest.fn() }));
 
 beforeEach(() => {
+  championPresentationHistory.clear();
   jest.clearAllMocks();
   jest.mocked(useReducedMotion).mockReturnValue(true);
   useAppStore.setState({

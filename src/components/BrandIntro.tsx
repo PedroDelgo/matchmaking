@@ -20,6 +20,7 @@ import { brandSequence, motion } from "../theme/motion";
 import { colors, tokens } from "../theme/tokens";
 import { useBrandFonts } from "../theme/FontContext";
 import { brandIntroSession } from "../features/brand/session";
+import { PresentationReadyContext } from "../features/brand/PresentationContext";
 import { Text } from "./ui";
 
 function BrandWord({
@@ -243,7 +244,9 @@ export function BrandExperience({
         importantForAccessibility={visible ? "no-hide-descendants" : "auto"}
         aria-hidden={visible}
       >
-        {children}
+        <PresentationReadyContext.Provider value={!visible}>
+          {children}
+        </PresentationReadyContext.Provider>
       </View>
       {visible && (
         <BrandIntro

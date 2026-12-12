@@ -94,7 +94,14 @@ test("intro: primeira abertura, palavras brancas, encontro e logo oficial", asyn
     "rgb(255, 106, 0)",
   );
   await expect(intro).toHaveCSS("background-color", "rgb(0, 0, 0)");
-  await expect(intro).toHaveAttribute("aria-valuetext", "impact");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[data-testid="brand-intro"]')
+        ?.getAttribute("aria-valuetext") === "impact",
+    undefined,
+    { polling: "raf" },
+  );
   for (const id of ["intro-match", "intro-making"]) {
     const bounds = await page.getByTestId(id).evaluate((element) => {
       const range = document.createRange();

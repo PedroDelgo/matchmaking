@@ -32,6 +32,14 @@ export const motion = {
     exit: 400,
   },
   feedback: { winner: 460, progression: 520, score: 240 },
+  champion: {
+    preparing: 600,
+    revealing: 600,
+    trophy: 600,
+    celebrating: 1800,
+    statistics: 1200,
+    sweep: 2200,
+  },
   draw: {
     preparing: 550,
     shuffling: 1050,
@@ -69,10 +77,11 @@ function buildDraw(reveal: number): readonly SequenceStep[] {
 export const getDrawSequence = (capacity: 4 | 8 | 16) =>
   drawSequences[capacity];
 export const championSequence: readonly SequenceStep[] = [
-  { phase: "preparing", duration: 600 },
-  { phase: "revealing", duration: 600 },
-  { phase: "trophy", duration: 600 },
-  { phase: "celebrating", duration: 3000 },
+  { phase: "preparing", duration: motion.champion.preparing },
+  { phase: "revealing", duration: motion.champion.revealing },
+  { phase: "trophy", duration: motion.champion.trophy },
+  { phase: "celebrating", duration: motion.champion.celebrating },
+  { phase: "statistics", duration: motion.champion.statistics },
 ];
 export const matchWinnerSequence: readonly SequenceStep[] = [
   { phase: "winner", duration: motion.feedback.winner },

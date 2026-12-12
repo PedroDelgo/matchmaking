@@ -59,6 +59,7 @@ export async function attachPresentationAudit(
   info: TestInfo,
   minimum: number,
   maximum: number,
+  startPhase?: string,
 ) {
   const audit = await page.evaluate(
     () =>
@@ -72,7 +73,11 @@ export async function attachPresentationAudit(
         }
       ).presentationAudit,
   );
-  const duration = audit.phases.at(-1)!.at - audit.phases[0].at;
+  const start = startPhase
+    ? audit.phases.find((item) => item.phase === startPhase)!
+    : audit.phases[0];
+  expect(start).toBeTruthy();
+  const duration = audit.phases.at(-1)!.at - start.at;
   expect(duration).toBeGreaterThanOrEqual(minimum);
   expect(duration).toBeLessThanOrEqual(maximum);
   await info.attach("motion-telemetry", {

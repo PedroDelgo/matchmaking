@@ -8,10 +8,13 @@ import Animated, {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
-import { Button, Icon, Text } from "./ui";
+import { Icon, Text } from "./ui";
+import { ChampionGraphics } from "./ChampionGraphics";
+import { usePresentationReady } from "../features/brand/PresentationContext";
+import { useMotionProgress } from "../hooks/useMotionProgress";
 import { useCompetitionSequence } from "../hooks/useCompetitionSequence";
 import { useMotionPreference } from "../hooks/useReducedMotion";
-import { championSequence, motion } from "../theme/motion";
+import { championSequence, motion, sequenceDuration } from "../theme/motion";
 import { colors, tokens } from "../theme/tokens";
 import type { RankingEntry } from "../features/tournaments/domain/types";
 
@@ -23,9 +26,12 @@ export interface ChampionFinalResult {
 }
 
 const confettiCount = 24;
-const celebrationStartsAt = championSequence
-  .filter((step) => step.phase !== "celebrating")
-  .reduce((total, step) => total + step.duration, 0);
+const celebrationStartsAt = sequenceDuration(
+  championSequence.slice(
+    0,
+    championSequence.findIndex((step) => step.phase === "celebrating"),
+  ),
+);
 
 function Confetti({ index }: { index: number }) {
   const y = useSharedValue(-50),
@@ -63,8 +69,8 @@ function Confetti({ index }: { index: number }) {
           position: "absolute",
           top: 0,
           left: `${(index * 37) % 100}%`,
-          width: index % 2 === 0 ? 6 : 9,
-          height: 13,
+          width: index % 2 === 0 ? 3 : 18,
+          height: index % 2 === 0 ? 6 : 2,
           backgroundColor: index % 3 === 0 ? colors.white : colors.primary,
           opacity: 0.8,
         },
@@ -156,12 +162,45 @@ function Trophy({ animate }: { animate: boolean }) {
   );
 }
 
+function StatisticReveal({
+  visible,
+  quiet,
+  delay = 0,
+  children,
+}: {
+  visible: boolean;
+  quiet: boolean;
+  delay?: number;
+  children: ReactNode;
+}) {
+  const progress = useMotionProgress({
+    value: visible ? 1 : 0,
+    delay,
+    reduced: quiet,
+  });
+  const style = useAnimatedStyle(() => ({
+    opacity: progress.get(),
+    transform: [{ translateY: (1 - progress.get()) * motion.distance.enter }],
+  }));
+  return (
+    <Animated.View
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
+      aria-hidden={!visible}
+      style={[{ width: "100%", maxWidth: 560 }, style]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 export function ChampionReveal({
   runKey,
   championName,
   tournamentName,
   modality,
   entry,
+  path,
   finalResult,
   actions,
   skipPresentation = false,
@@ -172,39 +211,73 @@ export function ChampionReveal({
   tournamentName: string;
   modality: string;
   entry: RankingEntry;
+  path: {
+    id: string;
+    round: string;
+    opponent: string;
+    scoreFor: number;
+    scoreAgainst: number;
+  }[];
   finalResult: ChampionFinalResult | null;
   actions: ReactNode;
   skipPresentation?: boolean;
-  onPresented?: (key: string) => void;
+  onPresented?: (key: string) => boolean | void;
 }) {
-  const { reduced, ready } = useMotionPreference();
+  const { reduced, ready: preferenceReady } = useMotionPreference();
+  const presentationReady = usePresentationReady();
+  const [focused, setFocused] = useState(false);
+  const ready = preferenceReady && presentationReady && focused;
   const [alreadyPresented] = useState(skipPresentation);
-  const quiet = reduced || alreadyPresented;
+  const [claimed, setClaimed] = useState<boolean | null>(null);
+  const quiet = reduced || alreadyPresented || claimed === false;
   useEffect(() => {
-    if (ready) onPresented?.(runKey);
-  }, [ready, runKey, onPresented]);
-  const { phase, skip, cancel } = useCompetitionSequence({
+    if (!ready || claimed !== null) return;
+    let current = true;
+    // Claim after commit, using the live session history rather than a value
+    // captured when an unfocused route was prefetched. Unmount/blur cancels it.
+    void Promise.resolve().then(() => {
+      if (current) setClaimed(onPresented?.(runKey) !== false);
+    });
+    return () => {
+      current = false;
+    };
+  }, [ready, claimed, runKey, onPresented]);
+  const { phase, cancel } = useCompetitionSequence({
     runKey,
     steps: championSequence,
     reduced: quiet,
-    ready,
+    ready: ready && claimed !== null,
   });
-  useFocusEffect(useCallback(() => () => cancel(), [cancel]));
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => {
+        setFocused(false);
+        cancel();
+      };
+    }, [cancel]),
+  );
   const { width, fontScale } = useWindowDimensions();
   const wide = width >= tokens.breakpoints.tablet && fontScale < 1.6;
   const largeText = fontScale >= 1.6;
+  const stackedStatistics = largeText || width < 360;
   const terminal = ["completed", "skipped", "cancelled"].includes(phase);
   const running = ready && !quiet && !terminal && phase !== "idle";
   const revealed =
     (ready && quiet) || terminal || !["idle", "preparing"].includes(phase);
   const trophyVisible =
-    (ready && quiet) || terminal || ["trophy", "celebrating"].includes(phase);
+    (ready && quiet) ||
+    terminal ||
+    ["trophy", "celebrating", "statistics"].includes(phase);
+  const statisticsVisible =
+    (ready && quiet) || terminal || phase === "statistics";
 
   return (
     <View
       testID="champion-reveal"
+      aria-valuetext={phase}
       style={{
-        backgroundColor: colors.ink,
+        backgroundColor: colors.surfaceContrast,
         borderRadius: tokens.radius.hero,
         overflow: "hidden",
         padding: wide ? tokens.spacing.xxl : tokens.spacing.lg,
@@ -212,6 +285,7 @@ export function ChampionReveal({
         gap: tokens.spacing.lg,
       }}
     >
+      <ChampionGraphics running={running} active={revealed} />
       {running && (
         <View
           testID="champion-confetti"
@@ -245,14 +319,6 @@ export function ChampionReveal({
           RESULTADO OFICIAL
         </Text>
       </View>
-      {running && (
-        <Button
-          label="Pular celebração"
-          variant="outline"
-          style={{ backgroundColor: colors.white, alignSelf: "center" }}
-          onPress={skip}
-        />
-      )}
       <View
         style={{
           alignItems: "center",
@@ -299,12 +365,13 @@ export function ChampionReveal({
           <RevealContent animate={running}>
             <Text
               variant="display"
-              color={colors.primary}
+              color={colors.white}
               style={{
                 fontSize: wide ? 88 : 64,
                 lineHeight: wide ? 92 : 70,
                 textAlign: "center",
                 maxWidth: "100%",
+                textTransform: "uppercase",
               }}
             >
               Campeão!
@@ -314,8 +381,8 @@ export function ChampionReveal({
               color={colors.white}
               accessibilityLiveRegion="polite"
               style={{
-                fontSize: wide ? 64 : 44,
-                lineHeight: wide ? 70 : 50,
+                fontSize: wide ? 72 : 50,
+                lineHeight: wide ? 78 : 56,
                 textAlign: "center",
                 width: "100%",
               }}
@@ -410,8 +477,9 @@ export function ChampionReveal({
             </View>
           )}
           <View
+            testID="champion-statistics"
             style={{
-              flexDirection: largeText ? "column" : "row",
+              flexDirection: stackedStatistics ? "column" : "row",
               flexWrap: "wrap",
               gap: 16,
               paddingVertical: 20,
@@ -430,37 +498,94 @@ export function ChampionReveal({
                 n: `${Math.round(entry.winRate * 100)}%`,
                 label: "Aproveitamento",
               },
-            ].map((item) => (
+            ].map((item, index) => (
               <View
                 key={item.label}
                 style={{
                   alignItems: "center",
                   gap: 4,
                   minWidth: 0,
-                  flex: largeText ? undefined : 1,
+                  width: stackedStatistics ? "100%" : undefined,
+                  flex: stackedStatistics
+                    ? undefined
+                    : width < 400 && index === 2
+                      ? 1.5
+                      : 1,
                 }}
               >
-                <Text
-                  variant="title"
-                  color={colors.white}
-                  style={{
-                    fontSize: String(item.n).length > 6 ? 24 : 32,
-                    lineHeight: 40,
-                    textAlign: "center",
-                  }}
+                <StatisticReveal
+                  visible={statisticsVisible}
+                  quiet={quiet}
+                  delay={index * motion.stagger.item}
                 >
-                  {item.n}
-                </Text>
-                <Text
-                  variant="caption"
-                  color={colors.inverseMuted}
-                  style={{ textAlign: "center" }}
-                >
-                  {item.label}
-                </Text>
+                  <Text
+                    variant="title"
+                    color={colors.white}
+                    style={{
+                      fontSize: String(item.n).length > 6 ? 24 : 32,
+                      lineHeight: 40,
+                      textAlign: "center",
+                    }}
+                  >
+                    {item.n}
+                  </Text>
+                  <Text
+                    variant="caption"
+                    color={colors.inverseMuted}
+                    style={{ textAlign: "center" }}
+                  >
+                    {item.label}
+                  </Text>
+                </StatisticReveal>
               </View>
             ))}
           </View>
+          <StatisticReveal
+            visible={statisticsVisible}
+            quiet={quiet}
+            delay={motion.stagger.item * 3}
+          >
+            <View
+              testID="champion-path"
+              style={{
+                width: "100%",
+                maxWidth: 560,
+                gap: 14,
+                paddingVertical: 12,
+              }}
+            >
+              <Text variant="label" color={colors.primary}>
+                CAMINHO ATÉ O TÍTULO · {path.length} CONFRONTOS
+              </Text>
+              {path.map((match) => (
+                <View
+                  key={match.id}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 16,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.inverseBorder,
+                    paddingBottom: 12,
+                  }}
+                >
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Text variant="caption" color={colors.inverseMuted}>
+                      {match.round}
+                    </Text>
+                    <Text color={colors.white}>vs. {match.opponent}</Text>
+                  </View>
+                  <Text
+                    variant="title"
+                    color={colors.white}
+                    style={{ fontSize: 26, fontVariant: ["tabular-nums"] }}
+                  >
+                    {match.scoreFor}–{match.scoreAgainst}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </StatisticReveal>
           <Text
             color={colors.inverseMuted}
             style={{ textAlign: "center", maxWidth: 420 }}

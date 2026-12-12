@@ -11,11 +11,14 @@ import { getRanking } from "../features/tournaments/engine/tournament";
 import { shareText } from "../utils/share";
 import { colors } from "../theme/tokens";
 import { useAuth } from "../features/auth/AuthProvider";
+import { championPresentationHistory } from "../features/brand/presentationHistory";
+import { participantLabel } from "../features/tournaments/domain/labels";
 
 export function ChampionScreen() {
   const source = useTournament(),
     t = source.tournament;
   const auth = useAuth();
+  const signedOut = source.cloud && auth.status === "signedOut";
   const scope = source.cloud
     ? source.client
       ? `${source.client.apiUrl}|${source.client.userId}`
@@ -24,29 +27,38 @@ export function ChampionScreen() {
   const [presentations, setPresentations] = useState<{
     scope: string;
     keys: string[];
-  }>({ scope: scope ?? "", keys: [] });
+  }>(() => ({
+    scope: scope ?? "",
+    keys: scope ? championPresentationHistory.read(scope) : [],
+  }));
   // Preserve a presentation marker during revalidation of the same identity,
   // while discarding it on logout or an actual account/API change.
   if (
-    (scope && scope !== presentations.scope) ||
-    (source.cloud &&
-      auth.status === "signedOut" &&
-      presentations.keys.length > 0)
+    (!signedOut && scope && scope !== presentations.scope) ||
+    (signedOut && presentations.keys.length > 0)
   ) {
-    setPresentations({ scope: scope ?? "", keys: [] });
+    setPresentations({
+      scope: signedOut ? "" : (scope ?? ""),
+      keys: !signedOut && scope ? championPresentationHistory.read(scope) : [],
+    });
   }
   const rememberPresentation = useCallback(
     (key: string) => {
+      const identity = scope ?? presentations.scope;
+      const claimed = identity
+        ? championPresentationHistory.remember(identity, key)
+        : false;
       setPresentations((previous) =>
         previous.keys.includes(key)
           ? previous
           : {
               scope: scope ?? previous.scope,
-              keys: [...previous.keys.slice(-15), key],
+              keys: [...previous.keys.slice(-31), key],
             },
       );
+      return claimed;
     },
-    [scope],
+    [scope, presentations.scope],
   );
   const [feedback, setFeedback] = useState(""),
     [shareFallback, setShareFallback] = useState(false),
@@ -100,7 +112,7 @@ export function ChampionScreen() {
     <Shell>
       <RemoteTournamentNotice source={source} />
       <ChampionReveal
-        key={revealKey}
+        key={`${scope ?? presentations.scope}:${revealKey}`}
         runKey={revealKey}
         skipPresentation={presentations.keys.includes(revealKey)}
         onPresented={rememberPresentation}
@@ -108,6 +120,28 @@ export function ChampionScreen() {
         tournamentName={t.name}
         modality={t.modality}
         entry={entry}
+        path={t.matches
+          .filter(
+            (match) =>
+              match.status === "completed" && match.winnerId === champion.id,
+          )
+          .sort((a, b) => a.roundIndex - b.roundIndex)
+          .map((match) => ({
+            id: match.id,
+            round: t.rounds[match.roundIndex]?.label ?? "Rodada",
+            opponent: participantLabel(
+              t,
+              match.participant1Id === champion.id
+                ? match.participant2Id
+                : match.participant1Id,
+            ),
+            scoreFor: (match.participant1Id === champion.id
+              ? match.score1
+              : match.score2)!,
+            scoreAgainst: (match.participant1Id === champion.id
+              ? match.score2
+              : match.score1)!,
+          }))}
         finalResult={
           final &&
           finalist1 &&

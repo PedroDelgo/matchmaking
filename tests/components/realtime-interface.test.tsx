@@ -11,6 +11,7 @@ import { useMotionPreference } from "../../src/hooks/useReducedMotion";
 import { recordResult } from "../../src/features/tournaments/engine/tournament";
 import type { RemoteTournaments } from "../../src/features/tournaments/remote/client";
 import { tournamentFixture } from "../fixtures/tournaments";
+import { championPresentationHistory } from "../../src/features/brand/presentationHistory";
 
 jest.mock("../../src/features/tournaments/useTournament", () => ({
   useTournament: jest.fn(),
@@ -74,6 +75,7 @@ function source(
   };
 }
 beforeEach(() => {
+  championPresentationHistory.clear();
   jest.clearAllMocks();
   auth();
   jest

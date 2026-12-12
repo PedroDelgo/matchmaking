@@ -60,7 +60,7 @@ export const tokens = {
     press: motion.duration.micro,
     selection: motion.duration.selection,
     enter: motion.duration.transition,
-    stagger: 60,
+    stagger: motion.stagger.item,
     transition: motion.duration.transition,
     navigation: motion.duration.selection,
     draw: 2600,

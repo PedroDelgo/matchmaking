@@ -34,3 +34,11 @@ Referência travada: sistema esportivo atual, Barlow/Inter, grafite/preto, diago
 Os números da Fase 3 são históricos para esta entrega. As provas novas de cada incremento serão registradas abaixo. `.artifacts/phase4-motion/` está ignorado pela regra existente; vídeos, capturas, logs e dados privados não devem ser versionados.
 
 Próximo passo exato: **4.1**, acrescentar tokens/timeline de marca e primitivas de animação reutilizáveis, validar lifecycle existente e criar commit antes de iniciar a intro.
+
+## 4.1 — Motion System
+
+Acrescentados `motion.brand`, `brandSequence` (3.000 ms), `motion.stagger`, papéis de feedback de vencedor/progressão/placar e `sequenceDuration`. O alias de stagger do design system agora aponta para o token de motion, mantendo seu valor. `useMotionProgress` centraliza transição finita, delay, redução de movimento e cancelamento antes de atualizar/desmontar; não controla negócio ou rota. Timelines e hook de lifecycle existentes foram preservados.
+
+Validação nova: TypeScript e ESLint aprovados; **9/9 Jest em duas suítes** de sequência/lifecycle e criação. Evidências: `4-1-{typecheck,lint,jest}.log` e `4-1-jest.json` na pasta ignorada. Nenhuma apresentação visual nova é ativada neste incremento; gravação pertence à intro seguinte.
+
+Próximo passo exato: **4.2**, implementar a intro de 3 segundos como overlay sem navegação, com política de sessão, ambas palavras brancas, asset oficial, reduced motion, testes e gravação vertical antes de avançar ao sorteio.

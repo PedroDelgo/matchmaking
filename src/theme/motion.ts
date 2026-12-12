@@ -23,6 +23,15 @@ export const motion = {
   scale: { pressed: 0.98, selected: 1.025, impact: 0.92 },
   opacity: { hidden: 0, visible: 1, subtle: 0.6 },
   intensity: { quiet: 0.35, competition: 1 },
+  stagger: { item: 60, pair: 90, accent: 24 },
+  brand: {
+    anticipation: 300,
+    approach: 900,
+    impact: 400,
+    logo: 1000,
+    exit: 400,
+  },
+  feedback: { winner: 460, progression: 520, score: 240 },
   draw: {
     preparing: 650,
     shuffling: 750,
@@ -34,6 +43,16 @@ export const motion = {
 } as const;
 
 export type SequenceStep = Readonly<{ phase: string; duration: number }>;
+export const sequenceDuration = (steps: readonly SequenceStep[]) =>
+  steps.reduce((total, step) => total + step.duration, 0);
+
+export const brandSequence: readonly SequenceStep[] = [
+  { phase: "anticipation", duration: motion.brand.anticipation },
+  { phase: "approach", duration: motion.brand.approach },
+  { phase: "impact", duration: motion.brand.impact },
+  { phase: "logo", duration: motion.brand.logo },
+  { phase: "exit", duration: motion.brand.exit },
+];
 const drawSequences = {
   4: buildDraw(motion.draw.reveal4),
   8: buildDraw(motion.draw.reveal8),

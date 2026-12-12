@@ -239,6 +239,19 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
       try {
         const a = await account(accounts);
         await login(page, a);
+        if (capacity === 4) {
+          // Preserve real Auth storage and simulate the first brand presentation
+          // of a new UI session with that authenticated identity already saved.
+          await page.emulateMedia({ reducedMotion: "no-preference" });
+          await page.evaluate(() =>
+            sessionStorage.removeItem("matchmaking-brand-intro-v1"),
+          );
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await expect(page.getByTestId("brand-intro")).toBeVisible();
+          await expect(page.getByTestId("brand-intro")).toHaveCount(0);
+          await expect(field(page, "Apelido da conta")).toBeVisible();
+          await expect(page.getByText(a.email, { exact: true })).toBeVisible();
+        }
         const id = await createOnline(page, a, capacity, `Nuvem ${capacity}`);
         const commandTypes: string[] = [];
         let detailReads = 0;
@@ -322,6 +335,12 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
           });
         }
         await button(page, "Sortear confrontos").click();
+        if (capacity === 4) {
+          await expect(page.getByTestId("match-reveal")).toBeVisible();
+          await expect(page.getByTestId("match-reveal")).toHaveCount(0, {
+            timeout: 10000,
+          });
+        }
         await expect(
           page
             .getByText("O caminho até o troféu", { exact: true })
@@ -331,7 +350,15 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
           draw = [...remote.tournament.drawOrder];
         for (let i = 0; i < capacity - 1; i++) {
           await openMatch(page, id, remote.tournament, i);
+          const confirmation = capacity === 4
+            ? page.waitForResponse((response) =>
+                response.url() === `${api}/commands` &&
+                response.request().method() === "POST" &&
+                response.request().postDataJSON().type === "record_result",
+              )
+            : null;
           await save(page);
+          if (confirmation) expect((await confirmation).status()).toBe(200);
           if (i < capacity - 2)
             await expect(
               button(page, "Continuar no chaveamento"),
@@ -343,6 +370,22 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
                 .filter({ visible: true }),
             ).toBeVisible();
           remote = await request(a, `/tournaments/${id}`);
+          if (capacity === 4 && i < capacity - 2) {
+            const winner = page.getByTestId("match-winner-feedback");
+            await expect(winner).toContainText("RESULTADO CONFIRMADO");
+            await expect(winner).toHaveAttribute("aria-valuetext", "completed");
+            const match = remote.tournament.matches[i];
+            expect(match.status).toBe("completed");
+            expect(match.winnerId).toBeTruthy();
+          }
+        }
+        if (capacity === 4) {
+          await expect(page.getByTestId("champion-reveal")).toHaveAttribute(
+            "aria-valuetext",
+            "completed",
+            { timeout: 10000 },
+          );
+          await expect(page.getByTestId("champion-confetti")).toHaveCount(0);
         }
         expect(
           commandTypes.filter((type) => type === "confirm_participants"),
@@ -367,6 +410,10 @@ test.describe("Campeonatos na nuvem com Auth, HTTP e PostgreSQL reais", () => {
         await expect(
           page.getByText("Campeão!", { exact: true }).filter({ visible: true }),
         ).toBeVisible();
+        if (capacity === 4) {
+          await expect(page.getByTestId("brand-intro")).toHaveCount(0);
+          await expect(page.getByTestId("champion-confetti")).toHaveCount(0);
+        }
         await page.goto(`/tournament/${id}/stats?source=cloud`);
         await expect(
           page

@@ -2,6 +2,8 @@
 
 Início: 11/12/2026. Escopo: navegador local, com prioridade em 390 px e matriz em 320/375/390/768/1440. Sem push, merge, deploy, builds nativos ou testes físicos.
 
+> Fechamento de 12/12/2026: incrementos **4.0–4.6 concluídos no escopo web local**. Matrizes **145/145 locais** e **80/80 integradas** aprovadas; revisão gráfica posterior validada em **15/15** casos e **267 Jest**. Dados e permissões preservados. Resultados, tentativas anteriores, vídeos e limites estão no fechamento 4.6 abaixo.
+
 ## 4.0 — Auditoria e referência travada
 
 Entrada: `feat/floating-navigation-phase3`, HEAD `5a52501`, worktree limpo. Os 15 commits recentes, branches, README e continuidades das Fases 2/3 foram conferidos. A Fase 3 está concluída no escopo web local; os commits `789b1a3`, `9a93f1d`, `5d09889`, `2e8e1f0` e `5a52501` permanecem preservados. A branch nova `feat/motion-system-phase4` parte desse HEAD, sem regressar à main `5d09889`.
@@ -143,3 +145,87 @@ Evidências ignoradas: `4-5-jest-commit.json` (267), `4-5-champion-validated.*` 
 Inventário: `ChampionGraphics`, `ChampionReveal`, `BrandIntro`, `ChampionScreen`, prefetch em `MatchScreen`, tokens de motion, `PresentationContext`, `presentationHistory`, testes de campeão/histórico e ajustes de isolamento dos testes anteriores; `champion-motion.spec.ts`, polling da intro, helper de telemetria, README e esta continuidade. Nenhuma dependência, logo, regra competitiva, migration ou contrato foi alterado.
 
 Incremento **4.5 concluído e validado no escopo web descrito**. Próximo passo exato: **4.6**, repetir a regressão completa local e os runners reais de PostgreSQL/Auth/cloud/convites/Realtime; reforçar intro com Auth restaurada e motion normal na nuvem, comparar integridade das 17 tabelas e registrar a exportação final com API local estável. A Fase 4 ainda depende desse gate, sem aproveitar os resultados históricos como validação atual.
+
+## 4.6 — Regressão e homologação web
+
+Execução de 12/12/2026, código das apresentações em `b0c10a9`. O Docker Engine estava desligado. Foi aberto o Docker Desktop já instalado, em segundo plano; os seis containers existentes retornaram saudáveis. Não foram executados start/stop/reset/restart da stack pela CLI nem alterados configurações, volumes, rede ou firewall. Engine **29.9.2**, publicações somente em loopback, Auth saudável e banco `127.0.0.1:54322/postgres`. A API manual em 8090 estava desligada; os runners usam sua própria API temporária em loopback.
+
+`preflight.json` registra identidade da instância, hashes dos dez arquivos SQL e histórico correspondente, sem migrations pendentes. Não foi aplicada ou reescrita nenhuma migration no banco persistente. Foram obtidos em transação read-only os hashes/contagens das 17 tabelas, ACLs de tabelas/colunas, RLS e políticas. Entrada competitiva **1 torneio / 8 participantes / 7 partidas**. O backup da Fase 2 não foi tocado. As duas roles operacionais ociosas preexistentes permanecem preservadas.
+
+Provas novas já aprovadas: **54/54 PostgreSQL** em banco descartável mais upgrade legado/identidade/replay, **15/15 Auth/convites reais**, **6/6 unitários backend**, **267/267 Jest em 40/40 suítes**, TypeScript app/backend e lint. Depois de Auth e depois da prova focada de nuvem, os hashes das 17 tabelas e o histórico de migrations permaneceram iguais à entrada. As guardas de limpeza confirmaram ausência de API/sessões operacionais e zero buckets de rate limit nessas duas conferências; não houve registro preexistente removido.
+
+O cenário de quatro participantes na nuvem agora cobre motion normal e Auth restaurada durante a intro. A fixture remove somente o marcador visual de sessão, preserva o login real e exige o mesmo e-mail após reload. Confere abertura completa, HTTP 200 para cada resultado, feedback oficial encerrado, campeão estático após a celebração e ausência de replay na recarga. Mantém a contagem de exatamente um checkpoint e três comandos de resultado; 8/16 continuam cobrindo reduced motion. A prova focada em 390 px passou **1/1**. A primeira seleção com filtro ancorado não encontrou testes; essa tentativa está preservada em `4-6-cloud-motion-check.*`, separada da aprovação em `4-6-cloud-motion-validated.*`.
+
+As capturas de estatísticas passaram a esperar a opacidade final da última métrica, para registrar conteúdo completamente revelado. As primeiras matrizes completas usam o código de apresentação de `b0c10a9`. A correção visual posterior e sua revalidação são registradas no fechamento abaixo, separadas dessas matrizes.
+
+A primeira matriz integrada terminou com **65 aprovações e 15 falhas**, sem skips/flaky, em 17,4 min (`4-6-integrated-final.*`). As 15 falhas eram os cenários Realtime 4/8/16 nas cinco larguras: o seletor global do texto “3 × 1” passou a encontrar tanto o placar existente quanto o novo feedback. Os snapshots mostram o resultado confirmado recebido; não houve falha de entrega nesse ponto. A asserção agora identifica o card `match-winner-feedback`, exige o placar exato, uma única instância e “RESULTADO CONFIRMADO”. Nenhum cenário foi removido. A prova Realtime completa em 390 px passou **1/1** em 18,8 s, incluindo correção do campeão e invalidação da final entre sessões independentes (`4-6-realtime-check.*`). Os hashes das 17 tabelas voltaram a coincidir após cada execução. Somente o bucket IP criado pelas próprias provas foi removido por guarda estrita; as roles ociosas existentes foram preservadas.
+
+A nova matriz integrada usa `4-6-integrated-validated.*`; a matriz local completa usa `4-6-local-final.*`. Ambas têm um worker por runner, contextos de navegador isolados e compartilham somente o preview de leitura e a exportação congelada. A matriz local opera fixtures de navegador e não escreve no banco da integrada. Seu wrapper compara SHA-256 da exportação antes/depois; não há rebuild enquanto as provas estão ativas. Essa execução concorrente deve ser considerada ao interpretar a telemetria; as medições individuais dos incrementos permanecem separadas.
+
+### Fechamento do gate — 12/12/2026
+
+| Verificação nova | Resultado |
+| --- | --- |
+| Matriz integrada Auth/cloud/convites/Realtime, cinco larguras | **80/80**, zero falhas/skips/flaky; 18,2 min |
+| Matriz local completa, nove arquivos, cinco larguras | **145/145**, zero falhas/skips/flaky; 15,4 min; exportação idêntica antes/depois |
+| PostgreSQL descartável | **54/54** mais upgrade legado, identidade e replay |
+| Auth/convites reais | **15/15**, sem falhas/skips |
+| Backend unitário | **6/6**, sem falhas/skips |
+| Jest após a última revisão gráfica | **267/267**, **40/40 suítes**, zero pendentes |
+| TypeScript app/backend e ESLint | Aprovados; app/lint repetidos após a revisão gráfica |
+| Revisão final de campeão/saída/revisita/compartilhamento | **15/15**, zero falhas/skips/flaky; 2,6 min, exportação idêntica antes/depois |
+| Integridade final | Hashes/contagens iguais nas **17 tabelas**; **1 torneio / 8 participantes / 7 partidas** |
+| Segurança e schema | Asserções SQL aprovadas; RLS, ACLs de tabelas/colunas e políticas iguais; dez migrations e arquivos SQL preservados |
+| Exportação final | API estável `http://127.0.0.1:8090`, Auth pública configurada; 24 arquivos de texto inspecionados, sem credenciais privadas |
+
+Depois das matrizes completas, a inspeção de 320 px encontrou partículas que permaneciam alinhadas na posição terminal da queda, visíveis ao rolar para as estatísticas. A única alteração posterior de apresentação foi a opacidade terminal de `Confetti`: usa a posição já animada para desaparecer nos últimos 180 px, mantendo os 24 elementos, dois shared values por partícula e o mesmo cleanup. Não acrescenta timer, estado de negócio ou requisição. O novo caso exige opacidade zero da primeira partícula concluída enquanto as estatísticas estão visíveis. TypeScript, lint, os **267 Jest** e os **15 casos finais** passaram sobre esse ajuste e a exportação com API estável. A imagem de 320 px e o vídeo de 390 px foram novamente inspecionados. As matrizes completas e esse recorte posterior permanecem como execuções distintas no relatório.
+
+| Sequência | Nominal (ms) | Medida nas cinco larguras (ms) | 390 px (ms) |
+| --- | --- | --- | --- |
+| Intro | 3.000 | 3.005,5–3.010,6 | 3.007,0 |
+| Abertura com 4 participantes | 3.800 | 3.810,1–3.819,8 | 3.810,8 |
+| Abertura com 8 participantes | 4.050 | 4.060,2–4.064,9 | 4.060,2 |
+| Abertura com 16 participantes | 4.400 | 4.405,5–4.419,1 | 4.405,5 |
+| Vitória de confronto | 980 | 986,2–989,5 | 987,3 |
+| Campeão, após revisão final | 4.800 | 4.804,4–4.813,7 | 4.813,7 |
+
+A estratégia permanece em transformações/opacidade, timelines finitas, stagger e elementos limitados, sem atualizar React por frame, recalcular o chaveamento por etapa ou disparar HTTP por animação. As seis séries da matriz local (cinco amostras por série) e o recorte final de campeão estão separados em `validation-summary.json`. A amostragem completa registrou duas long tasks na abertura de 16 participantes e gap máximo de 238,7 ms; o recorte final de campeão registrou zero long tasks e gap máximo de 216,7 ms. Automação, gravação, scroll, screenshots e carga concorrente afetam esses números. **Não se declara 60 FPS ou homologação de aparelho.**
+
+Foram consolidadas **185 capturas** em `.artifacts/phase4-motion/screenshots/`: 15 de intro, 15 de abertura, 10 de vencedor, 15 de campeão, 60 de navegação e 70 da regressão visual local. As capturas locais/navegação anteriores à matriz foram preservadas em `before-final-local-evidence/`. A revisão final inspecionou representantes de todas as larguras: métricas em 320, nomes em 375, Home e campeão em 390, campeão em 768 e ranking em 1440 px. As capturas dos incrementos também foram revisadas conforme seus registros.
+
+Vídeos verticais finais, na pasta ignorada `.artifacts/phase4-motion/`:
+
+| Arquivo | Conteúdo / duração do vídeo |
+| --- | --- |
+| `intro-390.webm` | Intro, logo e entrada na aplicação; 4,48 s |
+| `opening-390.webm` | Abertura de 16 participantes e passagem para a chave; 9,24 s |
+| `winner-390.webm` | Confirmação, avanço, correção e recarga; 10,44 s |
+| `champion-390.webm` | Intro, celebração final revisada, estatísticas e revisita; **10,64 s** |
+
+As quatro gravações foram inspecionadas com Video Understanding, inclusive a versão renovada de campeão. São 390×844, sem áudio; a duração inclui os fluxos de preparação/revisita e difere da duração medida da sequência. Os originais por caso e as revisões anteriores permanecem nos diretórios de evidência.
+
+A conferência final (`integrity-final.json`) ocorreu depois de todos os testes. Somente fixtures próprias foram encerradas. `final-health.json` confirma seis serviços em execução: cinco com healthcheck saudável e PostgREST sem healthcheck configurado; Auth respondeu saudável e os bindings continuam em loopback. Os dois papéis operacionais ociosos foram preservados. O preview web próprio foi encerrado após validar PID/linha de comando; Docker e serviços foram mantidos disponíveis. A API manual permanece desligada. Nenhum reset, restauração, migration ou alteração de grants/políticas foi executado no banco persistente; volumes e firewall foram preservados.
+
+`export-verification.json` confirma o PNG oficial com os mesmos bytes, Barlow Condensed e quatro pesos locais de Inter, URL estável e ausência de credenciais privadas, chave privada de assinatura ou pepper. A exportação final recebe somente a configuração pública necessária, sem carregar dotenv; nenhum arquivo de ambiente do usuário foi alterado. `validation-summary.json` consolida as provas e distingue a primeira matriz com falhas de seletor, a matriz aprovada e a revisão gráfica posterior.
+
+### Inventário e continuidade
+
+São **38 arquivos versionados** desde `5a52501`, incluindo documentação e testes:
+
+| Grupo | Arquivos |
+| --- | --- |
+| Inicialização | `app/_layout.tsx`, `public/index.html` |
+| `src/components/` | `BrandIntro.tsx`, `ChampionGraphics.tsx`, `ChampionReveal.tsx`, `MatchReveal.tsx`, `MatchWinnerFeedback.tsx` |
+| `src/features/brand/` | `PresentationContext.ts`, `presentationHistory.ts`, `session.ts` |
+| Hooks | `useConfirmedMatchMotion.ts`, `useMotionProgress.ts` |
+| Telas | `ChampionScreen.tsx`, `LobbyScreen.tsx`, `MatchScreen.tsx` |
+| Tema | `motion.ts`, `tokens.ts` |
+| E2E | `brand-intro.spec.ts`, `champion-motion.spec.ts`, `cloud.spec.ts`, `match-winner.spec.ts`, `motion.spec.ts`, `realtime.spec.ts`, `tournament.spec.ts`, `helpers/motion-audit.ts` |
+| Testes | `components/brand-intro`, `champion-reveal`, `competition-progress`, `competition-sequence`, `confirmed-match-motion`, `draw-focus`, `match-reveal`, `mobile-motion`, `realtime-interface` (todos `.test.tsx`), `presentation-history.test.ts` e `setup.ts` |
+| Documentação | `README.md`, `docs/phase-4-motion-continuity.md` |
+
+Commits da Fase 4: `7899482` (4.0), `e9aaacd` (4.1), `1741114` (4.2), `944d144` (4.3), `5834f77` (4.4), `b0c10a9` (4.5) e o fechamento `test(motion): validate animations across web viewports` (4.6). Cada incremento teve provas e continuidade antes do seguinte. O hash do fechamento e a conferência de worktree estão em `post-commit.json`, gerado após o commit.
+
+**Fase 4 encerrada no escopo web local definido.** Floating Bottom Navigation, rotas, parâmetros locais/de conta, rascunhos, checkpoints, sincronização e dados existentes foram preservados. Branch `feat/motion-system-phase4`; `main` permanece em `5d09889`. Sem push, merge, deploy ou execução nativa. Dependências, Metro/Worklets, logo, fontes, banco e contratos competitivos não foram alterados.
+
+Limites: Chromium local; Safari/Firefox, acessibilidade assistiva integral, Android/iOS e aparelhos físicos continuam homologações separadas. A política limitada de histórico por aba e seu fallback em memória estão descritos em 4.5. O runner que reinicia Realtime não foi usado; reconexão/offline foram validados no navegador. Próximo passo exato: **revisão humana da branch e dos quatro vídeos**, antes de definir uma entrega seguinte. Nenhum incremento 4.x permanece pendente.

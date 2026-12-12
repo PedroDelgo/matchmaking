@@ -464,7 +464,14 @@ test.describe("Sincronização Realtime real entre sessões independentes", () =
         ).toBeVisible();
         await page.goto(matchPath(id, first.id));
         await save(page);
-        await expect(text(invited, "3 × 1")).toBeVisible({ timeout: 15000 });
+        const confirmedResult = invited
+          .getByTestId("match-winner-feedback")
+          .filter({ visible: true });
+        await expect(
+          confirmedResult.getByText("3 × 1", { exact: true }),
+        ).toBeVisible({ timeout: 15000 });
+        await expect(confirmedResult).toHaveCount(1);
+        await expect(confirmedResult).toContainText("RESULTADO CONFIRMADO");
         expect(memberSnapshots.signals > 0).toBe(true);
         expect(await envelope(invited)).toBe(guestEnvelope);
         expect(await envelope(page)).toBe(ownerEnvelope);

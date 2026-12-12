@@ -26,6 +26,8 @@ export interface ChampionFinalResult {
 }
 
 const confettiCount = 24;
+const confettiEndY = 900;
+const confettiFadeDistance = 180;
 const celebrationStartsAt = sequenceDuration(
   championSequence.slice(
     0,
@@ -40,7 +42,7 @@ function Confetti({ index }: { index: number }) {
     y.set(
       withDelay(
         celebrationStartsAt + index * 30,
-        withTiming(900, {
+        withTiming(confettiEndY, {
           duration: 1600 + index * 20,
           easing: motion.easing.exit,
         }),
@@ -60,10 +62,15 @@ function Confetti({ index }: { index: number }) {
     };
   }, [index, y, spin]);
   const style = useAnimatedStyle(() => ({
+    opacity: Math.max(
+      0,
+      Math.min(0.8, (confettiEndY - y.get()) / confettiFadeDistance),
+    ),
     transform: [{ translateY: y.get() }, { rotate: `${spin.get()}deg` }],
   }));
   return (
     <Animated.View
+      testID={`champion-particle-${index}`}
       style={[
         {
           position: "absolute",
@@ -72,7 +79,6 @@ function Confetti({ index }: { index: number }) {
           width: index % 2 === 0 ? 3 : 18,
           height: index % 2 === 0 ? 6 : 2,
           backgroundColor: index % 3 === 0 ? colors.white : colors.primary,
-          opacity: 0.8,
         },
         style,
       ]}

@@ -80,6 +80,10 @@ test("campeão: intro libera a celebração, estatísticas reais e revisita est�
   await expect(reveal).toHaveAttribute("aria-valuetext", "statistics");
   await page.getByTestId("champion-statistics").scrollIntoViewIfNeeded();
   await expect(reveal.getByText("Vitórias", { exact: true })).toBeVisible();
+  await expect(
+    reveal.getByText("Aproveitamento", { exact: true }).locator(".."),
+  ).toHaveCSS("opacity", "1");
+  await expect(page.getByTestId("champion-particle-0")).toHaveCSS("opacity", "0");
   expect(
     await reveal.getByText("Aproveitamento", { exact: true }).evaluate((label) => {
       const lineHeight = Number.parseFloat(getComputedStyle(label).lineHeight);

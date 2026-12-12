@@ -186,12 +186,26 @@ test("Fase 3: foco de edição, viewport de teclado, safe area e rascunho", asyn
   await page.setViewportSize({ ...original, height: 430 });
   await input.scrollIntoViewIfNeeded();
   await expect(input).toBeInViewport();
+  // RNW's on-drag policy also dismisses focus at the end of this emulated scroll.
+  // Settle its 100 ms scroll-end callback, then capture an actual editing state.
+  await page.waitForTimeout(150);
+  await input.evaluate((element) =>
+    (element as HTMLElement).focus({ preventScroll: true }),
+  );
+  await expect(input).toBeFocused();
+  if (mobile(page)) await expect(bar(page)).toHaveCount(0);
   await capture(page, "create-editing-keyboard-viewport");
+  await expect(input).toBeFocused();
+  if (mobile(page)) await expect(bar(page)).toHaveCount(0);
   await blur(page);
   await page.setViewportSize(original);
   await selected(page, "Torneios");
   await tab(page, "Perfil").click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await selected(page, "Perfil");
   await page.goBack();
+  await expect(page).toHaveURL(/\/tournament\/create$/);
+  await selected(page, "Torneios");
   await expect(input).toHaveValue("Copa persistida da navegação");
   await page.reload();
   await expect(input).toHaveValue("Copa persistida da navegação");
@@ -233,7 +247,13 @@ test("Fase 3: participantes, modal, chaveamento e estatísticas mantêm espaço 
   await input.fill("Beatriz em edição");
   await blur(page);
   await tab(page, "Perfil").click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await selected(page, "Perfil");
   await page.goBack();
+  await expect(page).toHaveURL(
+    new RegExp(`/tournament/${cups[0].id}/lobby$`),
+  );
+  await selected(page, "Torneios");
   await expect(input).toHaveValue("Beatriz em edição");
   await button(page, "Salvar apelido").click();
   await expect(

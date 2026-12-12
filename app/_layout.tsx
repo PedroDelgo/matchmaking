@@ -18,6 +18,7 @@ import { FontContext } from "../src/theme/FontContext";
 import { AuthProvider } from "../src/features/auth/AuthProvider";
 import { RemoteTournamentProvider } from "../src/features/tournaments/remote/RemoteProvider";
 import { NavigationFrame } from "../src/components/navigation/NavigationFrame";
+import { BrandExperience } from "../src/components/BrandIntro";
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
@@ -62,32 +63,36 @@ export default function RootLayout() {
             <Head>
               <meta name="referrer" content="no-referrer" />
             </Head>
-            {storageError && <Notice tone="error" message={storageError} />}
-            {fontError && (
-              <Notice message="Não foi possível carregar as fontes. Estamos usando as fontes do dispositivo." />
-            )}
-            {(!fontsLoaded && !fontError) || !hydrated ? (
-              <View
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.background,
-                  justifyContent: "center",
-                }}
-              >
-                <LoadingState />
-              </View>
-            ) : (
-              <NavigationFrame>
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: colors.background },
-                    animation: reduced ? "none" : "fade",
-                    animationDuration: tokens.motion.navigation,
+            <BrandExperience
+              applicationReady={(fontsLoaded || !!fontError) && hydrated}
+            >
+              {storageError && <Notice tone="error" message={storageError} />}
+              {fontError && (
+                <Notice message="Não foi possível carregar as fontes. Estamos usando as fontes do dispositivo." />
+              )}
+              {(!fontsLoaded && !fontError) || !hydrated ? (
+                <View
+                  style={{
+                    flex: 1,
+                    backgroundColor: colors.background,
+                    justifyContent: "center",
                   }}
-                />
-              </NavigationFrame>
-            )}
+                >
+                  <LoadingState />
+                </View>
+              ) : (
+                <NavigationFrame>
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: colors.background },
+                      animation: reduced ? "none" : "fade",
+                      animationDuration: tokens.motion.navigation,
+                    }}
+                  />
+                </NavigationFrame>
+              )}
+            </BrandExperience>
           </FontContext.Provider>
         </RemoteTournamentProvider>
       </AuthProvider>

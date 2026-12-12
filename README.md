@@ -12,6 +12,8 @@ A [Fase 3 — Floating Bottom Navigation](docs/phase-3-floating-navigation.md) e
 
 ## Tecnologias
 
+A [Fase 4 — Motion System e Identidade Animada](docs/phase-4-motion-continuity.md) está em execução na branch `feat/motion-system-phase4`, a partir da Fase 3 validada. Incrementos 4.0–4.2: auditoria, tokens/primitivas e intro de 3 segundos com ambas as palavras brancas, logo oficial, sessão por aba e reduced motion. Passaram 255 Jest e 50 casos web de intro/navegação nas cinco larguras; vídeo e medições reais estão na continuidade. Abertura, vitória de confronto, celebração e gate integrado da Fase 4 ainda estão pendentes.
+
 - Expo SDK 58, React Native 0.88.1, React 19.3 e React Native Web.
 - TypeScript strict e Expo Router com rotas por arquivo.
 - Zustand com persistência versionada: AsyncStorage no Android/iOS, localStorage na web.

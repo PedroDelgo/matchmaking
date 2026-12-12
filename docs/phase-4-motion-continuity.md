@@ -42,3 +42,31 @@ Acrescentados `motion.brand`, `brandSequence` (3.000 ms), `motion.stagger`, pap�
 Validação nova: TypeScript e ESLint aprovados; **9/9 Jest em duas suítes** de sequência/lifecycle e criação. Evidências: `4-1-{typecheck,lint,jest}.log` e `4-1-jest.json` na pasta ignorada. Nenhuma apresentação visual nova é ativada neste incremento; gravação pertence à intro seguinte.
 
 Próximo passo exato: **4.2**, implementar a intro de 3 segundos como overlay sem navegação, com política de sessão, ambas palavras brancas, asset oficial, reduced motion, testes e gravação vertical antes de avançar ao sorteio.
+
+## 4.2 — Intro MATCH + MAKING
+
+Implementada em `BrandIntro`/`BrandExperience`, no layout raiz, sem chamadas de navegação ou alterações de providers. A aplicação prepara Auth, dados e a rota original sob uma camada que impede toque/foco e leitura assistiva do conteúdo coberto; o Stack não é remontado. MATCH branco entra pela esquerda na superfície laranja; MAKING branco entra pela direita sobre preto. O encontro tem compressão discreta e divisão diagonal contínua; a logo oficial aparece com suas cores originais, seguida da transição de opacidade para a interface real. Nenhum botão de pular foi acrescentado.
+
+A política é uma apresentação por aba/sessão web, marcada ao montar em `sessionStorage` (`matchmaking-brand-intro-v1`), incluindo recarga durante a apresentação. Sem storage, vale a sessão em memória do JavaScript; no nativo, o mesmo singleton vale até reiniciar o processo. Trocas de rota, dados e Realtime não repetem a intro. Preferência desconhecida é conservadora; se não responder em 1,5 s, o fallback reduzido conclui estaticamente. A camada não desaparece sobre uma interface ainda não preparada. A splash nativa estática não foi alterada.
+
+`public/index.html` utiliza a customização de template já suportada pela CLI instalada, mantendo `web.output=single`, com fundo preto antes do JavaScript. Não houve alteração de Expo/Metro/Worklets, dependências ou asset da logo.
+
+| Prova nova do incremento | Resultado |
+| --- | --- |
+| TypeScript, ESLint e export web | Aprovados |
+| Jest completo | **255/255**, **38/38 suítes** |
+| Intro + navegação, cinco larguras | **50/50**, zero falhas/skips/flaky, exit 0, cerca de 3,1 min |
+| Intro nominal / medida | **3.000 ms** / **3.008,7–3.011,7 ms** nas cinco larguras |
+| Convite durante a intro | Token válido preservado em memória, URL higienizada pelo fluxo existente, exatamente um GET de preview controlado |
+| Recarregar, trocar de abas, reduced motion, storage bloqueado | Aprovados |
+| Capturas e vídeo | 15 capturas da intro e gravação vertical 390×844, WebM de 4,48 s |
+
+Os dois problemas da primeira prova focada foram preservados em `4-2-intro-initial*`: faltava publicar explicitamente o valor ARIA de fase na web, e a fixture usava query string de convite, formato corretamente rejeitado pelo fluxo existente. A fixture passou a usar token válido no fragmento, comprovando preservação da credencial e higienização da URL, sem enfraquecer a segurança. A prova focada seguinte passou 5/5. A primeira compilação também identificou APIs/tipos de View/StyleSheet incompatíveis com o React Native instalado; foram substituídos pelas APIs atuais. A revisão visual corrigiu um degrau retangular na divisão dos fundos; a matriz final usa a diagonal contínua.
+
+Evidências ignoradas: `4-2-jest-full.json`, logs `4-2-{typecheck-validated,lint-validated,build-validated}`, `4-2-intro-final.{json,log}`, `4-2-intro-final-run.json` e `4-2-summary.json`. Vídeo: **`.artifacts/phase4-motion/intro-390.webm`**. Capturas: `.artifacts/phase4-motion/screenshots/intro/{320,375,390,768,1440}/{impact,official-logo,application}.png`. Os vídeos originais por caso permanecem nos diretórios do Playwright. Capturas da navegação foram renovadas pela mesma matriz e copiadas para `screenshots/navigation/` nesta pasta.
+
+Gravação e imagens foram inspecionadas: entrada horizontal, palavras completas no encontro, diagonal, cores, logo e fade para a Home. Video Understanding confirmou vídeo sem faixa de áudio; não foi adicionado som. A amostragem de main thread registrou zero long tasks durante as janelas observadas e gaps máximos de frames entre 83,2 e 133,4 ms, sob gravação e screenshots. Isso não constitui garantia de FPS, fluidez em aparelho ou ausência de custo de bootstrap. Não se declara 60 FPS.
+
+Inventário do incremento: `app/_layout.tsx`, `public/index.html`, `src/components/BrandIntro.tsx`, `src/features/brand/session.ts`, `tests/components/brand-intro.test.tsx`, `e2e/brand-intro.spec.ts`, README e este documento. Abertura de campeonato, feedback de vencedor e celebração permanecem nas versões anteriores até seus próprios incrementos.
+
+Próximo passo exato: **4.3**, reformular MatchReveal com cards persistentes que se aproximam nos pares reais, conectores progressivos e preparação/desenvolvimento/impacto em 3,8–4,4 s; retirar os controles de pular e adaptar seus testes para conclusão automática/cancelamento, preservando todos os cenários. A homologação de intro autenticada e o gate real integrado pertencem a 4.6; os resultados históricos não serão usados como prova da nova implementação.

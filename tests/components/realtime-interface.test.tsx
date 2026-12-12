@@ -83,6 +83,58 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 test.each([false, true])(
+  "feedback oficial atende organizador=%s e deduplica API/Realtime",
+  async (canManage) => {
+    jest.useFakeTimers();
+    jest
+      .mocked(useMotionPreference)
+      .mockReturnValue({ ready: true, reduced: false });
+    const t = tournamentFixture("active", cup);
+    const match = t.matches[0];
+    let current = { ...source(t), canManage };
+    jest.mocked(useTournament).mockImplementation(() => current);
+    jest
+      .mocked(useLocalSearchParams)
+      .mockReturnValue({ id: match.id, tournamentId: cup, source: "cloud" });
+    const ui = await render(<MatchScreen />);
+    const confirmed = recordResult(t, match.id, 3, 1);
+    current = { ...current, preview: confirmed };
+    await ui.rerender(<MatchScreen />);
+    expect(ui.queryByTestId("match-winner-feedback")).toBeNull();
+    current = { ...source(confirmed, 11), canManage };
+    await ui.rerender(<MatchScreen />);
+    expect(ui.getByTestId("match-winner-feedback")).toHaveProp(
+      "aria-valuetext",
+      "winner",
+    );
+    await act(() => jest.advanceTimersByTime(460));
+    expect(ui.getByTestId("match-winner-feedback")).toHaveProp(
+      "aria-valuetext",
+      "advancing",
+    );
+    await act(() => jest.advanceTimersByTime(520));
+    current = { ...source({ ...confirmed }, 12), canManage };
+    await ui.rerender(<MatchScreen />);
+    expect(ui.getByTestId("match-winner-feedback")).toHaveProp(
+      "aria-valuetext",
+      "completed",
+    );
+    const corrected = recordResult(confirmed, match.id, 1, 3);
+    current = { ...source(corrected, 13), canManage };
+    await ui.rerender(<MatchScreen />);
+    expect(ui.getByTestId("match-winner-feedback")).toHaveProp(
+      "aria-valuetext",
+      "winner",
+    );
+    current = { ...source(t, 14), canManage };
+    await ui.rerender(<MatchScreen />);
+    expect(ui.queryByTestId("match-winner-feedback")).toBeNull();
+    expect(current.score).not.toHaveBeenCalled();
+    await ui.unmount();
+  },
+);
+
+test.each([false, true])(
   "edição iniciada com partida concluída=%s não envia revisão antiga e exige revisão explícita",
   async (completed) => {
     let t = tournamentFixture("active", cup);
@@ -369,6 +421,7 @@ test.each([true, false])(
     await ui.rerender(<MatchScreen />);
     expect(ui.getByText(/Resultado provisório. Salvando/)).toBeTruthy();
     expect(ui.queryByText(/Resultado salvo/)).toBeNull();
+    expect(ui.queryByTestId("match-winner-feedback")).toBeNull();
     expect(current.tournament?.status).toBe("active");
     const { router } = require("expo-router");
     expect(router.replace).not.toHaveBeenCalled();
@@ -401,6 +454,7 @@ test.each([true, false])(
       expect(ui.getByLabelText(`Placar de ${first}`)).toHaveProp("value", "4");
       expect(router.replace).not.toHaveBeenCalled();
       expect(current.tournament?.championId).toBeUndefined();
+      expect(ui.queryByTestId("match-winner-feedback")).toBeNull();
     }
     expect(score).toHaveBeenCalledTimes(1);
     await ui.unmount();

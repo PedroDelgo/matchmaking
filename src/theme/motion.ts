@@ -74,3 +74,7 @@ export const championSequence: readonly SequenceStep[] = [
   { phase: "trophy", duration: 600 },
   { phase: "celebrating", duration: 3000 },
 ];
+export const matchWinnerSequence: readonly SequenceStep[] = [
+  { phase: "winner", duration: motion.feedback.winner },
+  { phase: "advancing", duration: motion.feedback.progression },
+];

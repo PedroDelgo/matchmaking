@@ -19,6 +19,8 @@ import { participantLabel } from "../features/tournaments/domain/labels";
 import { useTournament } from "../features/tournaments/useTournament";
 import { RemoteTournamentNotice } from "../components/RemoteTournamentNotice";
 import type { Tournament } from "../features/tournaments/domain/types";
+import { MatchWinnerFeedback } from "../components/MatchWinnerFeedback";
+import { useConfirmedMatchMotion } from "../hooks/useConfirmedMatchMotion";
 
 function ScoreControl({
   name,
@@ -153,6 +155,15 @@ function MatchContent({
     [editing, setEditing] = useState(false),
     [saved, setSaved] = useState(false);
   const [editRevision, setEditRevision] = useState(source.revision);
+  const official = source.tournament?.matches.find((match) => match.id === id);
+  const fingerprint =
+    official?.status === "completed"
+      ? `${source.id}:${id}:${official.winnerId}:${official.score1}:${official.score2}`
+      : null;
+  const winnerMotion = useConfirmedMatchMotion(
+    fingerprint,
+    !source.preview && !editing,
+  );
   const { width, fontScale } = useWindowDimensions();
   const focused = useRef(true);
   useFocusEffect(
@@ -217,13 +228,15 @@ function MatchContent({
           <Text variant="display">
             {m.score1 ?? "—"} × {m.score2 ?? "—"}
           </Text>
-          <Notice
-            message={
-              m.status === "completed"
-                ? `${participantLabel(t, m.winnerId)} venceu.`
-                : "Aguardando o resultado confirmado pelo organizador."
-            }
-          />
+          {official?.status === "completed" && !provisional ? (
+            <MatchWinnerFeedback
+              tournament={source.tournament!}
+              matchId={id}
+              {...winnerMotion}
+            />
+          ) : (
+            <Notice message="Aguardando o resultado confirmado pelo organizador." />
+          )}
           <Button
             label="Atualizar resultado"
             variant="outline"
@@ -530,15 +543,11 @@ function MatchContent({
                 </View>
               )}
               {locked && !provisional ? (
-                <Motion
-                  key={`${m.winnerId}-${m.score1}-${m.score2}`}
-                  preset="transition"
-                >
-                  <Notice
-                    tone="success"
-                    message={`${participantLabel(t, m.winnerId)} venceu${m.score1 === m.score2 ? " no desempate" : ""}.`}
-                  />
-                </Motion>
+                <MatchWinnerFeedback
+                  tournament={source.tournament!}
+                  matchId={id}
+                  {...winnerMotion}
+                />
               ) : null}
               {!!error && <Notice tone="error" message={error} />}
               {saved && (

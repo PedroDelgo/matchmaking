@@ -16,6 +16,7 @@ import {
 import { tournamentFixture } from "../fixtures/tournaments";
 
 jest.mock("../../src/hooks/useReducedMotion", () => ({
+  useMotionPreference: () => ({ ready: true, reduced: true }),
   useReducedMotion: () => true,
 }));
 

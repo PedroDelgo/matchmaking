@@ -96,3 +96,28 @@ A amostragem das 15 execuções consolidadas registrou cinco long tasks e gap m�
 Inventário: `src/components/MatchReveal.tsx`, `src/theme/motion.ts`, `src/screens/LobbyScreen.tsx`, testes de sequência/reveal/foco, mock compartilhado do Router, `e2e/motion.spec.ts`, `e2e/tournament.spec.ts`, helper de telemetria, README e este documento. A lógica de campeão continua anterior e não é considerada implementação de 4.5.
 
 Incremento **4.3 concluído e validado no escopo web descrito**. Próximo passo exato: **4.4**, feedback breve de vencedor e progressão a partir do snapshot oficial, sem celebrar preview, repetir por API/Realtime ou redirecionar após perder foco. A final continuará indo diretamente para a celebração própria do campeão; não será inserido atraso artificial no comando confirmado.
+
+## 4.4 — Vitória de confronto
+
+`MatchWinnerFeedback` apresenta vencedor, placar confirmado e próxima rodada reais em um card grafite/laranja. O destaque cresce discretamente até 1,015 e volta a 1; o trilho de avanço preenche na segunda etapa. A sequência `matchWinnerSequence` dura **980 ms** (460 + 520), sem modal, bloqueio de ação, chamada HTTP ou callback de navegação. Placar extenso usa tipografia menor. A final preserva o redirecionamento confirmado existente para sua própria celebração, sem aguardar esse feedback.
+
+`useConfirmedMatchMotion` observa somente a fingerprint oficial da partida (identidade, vencedor e placar), independente de revisão global ou da origem API/Realtime. Resultado preexistente e retorno de foco são estáticos. Confirmar ou corrigir enquanto a tela está focada cria um evento finito; entregas idênticas não reiniciam, e A → B → A continua aceitando correções reais. Preview/edição suprimem o feedback, invalidação o remove, e blur/unmount cancelam a sequência. O evento é ajustado antes de renderizar quando seus inputs mudam; não depende de um efeito que provoque renders em cascata. O callback de foco é estável e usa a última fingerprint confirmada por ref.
+
+Os testes de integração controlada cobrem organizador e espectador recebendo confirmação, replay idêntico, correção e invalidação, sem enviar comando por etapa visual. Os cenários anteriores continuam verificando rollback com valores preservados, ausência de sucesso/campeão no preview e confirmação tardia sem redirecionamento. Nenhum contrato, cálculo otimista, comando ou regra do torneio foi alterado.
+
+| Prova nova | Resultado |
+| --- | --- |
+| TypeScript, lint e export web | Aprovados |
+| Jest completo | **261/261**, **39/39 suítes** |
+| Recorte de lifecycle e integração controlada | **14/14** |
+| Web normal/reduzido, cinco larguras | **10/10**, zero falhas/skips/flaky, cerca de 1,3 min |
+| Duração nominal / medida | **980 ms** / **985,0–997,6 ms**; em 390 px **994,8 ms** |
+| Correção e revisita | Novo vencedor confirmado; recarga estática, IDs/participantes/ordem preservados |
+
+A primeira compilação apontou inferência desconhecida nas props do novo `renderHook`; os tipos foram explicitados. O lint identificou atualização síncrona de estado em efeito; a observação passou ao ajuste condicional antes do commit de render. O primeiro Jest completo teve **260 aprovações e uma falha** porque um mock antigo de `useReducedMotion` não exportava `useMotionPreference`; o mock foi completado e os 261 passaram, preservando as asserções. Logs das tentativas permanecem separados das provas finais.
+
+Evidências ignoradas: `4-4-jest-validated.json`, `4-4-jest-expanded.json`, `4-4-winner-final.{json,log}`, `4-4-winner-final-run.json`, logs de qualidade/export e `4-4-summary.json`. Dez capturas em `screenshots/winner/{320,375,390,768,1440}/{confirmed,reduced}.png`. Vídeo **`.artifacts/phase4-motion/winner-390.webm`**, 390×844, 10,44 s, sem áudio, inclui confirmação, feedback de aproximadamente 1 s, correção e recarga. Capturas das cinco larguras e a gravação foram inspecionadas, incluindo o preenchimento do trilho e a permanência das ações. A amostra não registrou long tasks; gaps máximos de frames de 123,3–172,3 ms sob gravação/scroll/screenshots não permitem afirmar 60 FPS.
+
+Inventário: `src/components/MatchWinnerFeedback.tsx`, `src/hooks/useConfirmedMatchMotion.ts`, `src/screens/MatchScreen.tsx`, `src/theme/motion.ts`, `tests/components/confirmed-match-motion.test.tsx`, `realtime-interface.test.tsx`, mock em `competition-progress.test.tsx`, `e2e/match-winner.spec.ts`, README e esta continuidade.
+
+Incremento **4.4 concluído e validado no escopo descrito**. Próximo passo exato: **4.5**, compor a celebração do campeão com diagonais/linhas da marca, revelação tipográfica e estatísticas/caminho reais progressivos em 4–6 s, sem pular; impedir repetição por revisita, preservar correções e validar vídeo vertical antes do gate integrado 4.6.

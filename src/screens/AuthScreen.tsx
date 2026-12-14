@@ -338,8 +338,8 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               color={colors.muted}
               style={{ textAlign: "center" }}
             >
-              Seus campeonatos continuam neste dispositivo. Criar uma conta não
-              envia seu histórico para a nuvem.
+              Os campeonatos criados neste dispositivo continuam aqui. Criar ou
+              acessar uma conta não envia esse histórico automaticamente.
             </Text>
           </View>
         </Panel>

@@ -113,6 +113,7 @@ export async function controlledAccount(
     if (request.method() === "GET") state.reads.push(path);
     else state.writes.push(path);
     if (path === "/auth/v1/token") return send(session);
+    if (path === "/auth/v1/logout") return send({});
     if (path === "/auth/v1/user") return send(user);
     if (path === "/rest/v1/profiles")
       return send({

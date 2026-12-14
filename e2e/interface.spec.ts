@@ -139,14 +139,16 @@ test("dados locais alimentam cards, filtros e perfil, sem números fictícios", 
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByLabel("Seu apelido", { exact: true }).fill("Pedrão");
   await page
-    .getByRole("button", { name: "Salvar perfil", exact: true })
+    .getByLabel("Apelido deste dispositivo", { exact: true })
+    .fill("Pedrão");
+  await page
+    .getByRole("button", { name: "Salvar apelido local", exact: true })
     .click();
   await page.reload();
-  await expect(page.getByLabel("Seu apelido", { exact: true })).toHaveValue(
-    "Pedrão",
-  );
+  await expect(
+    page.getByLabel("Apelido deste dispositivo", { exact: true }),
+  ).toHaveValue("Pedrão");
   await page.getByRole("tab", { name: "Torneios", exact: true }).click();
   await page
     .getByRole("button", { name: "Abrir Liga dos amigos", exact: true })

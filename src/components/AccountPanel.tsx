@@ -108,7 +108,7 @@ function AccountContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
                 value={nickname ?? auth.profile.nickname}
                 maxLength={40}
                 editable={!working}
-                helper="De 2 a 40 caracteres. Este apelido pertence à sua conta."
+                helper="De 2 a 40 caracteres. Não altera o apelido deste dispositivo."
                 onChangeText={(value) => {
                   setNickname(value);
                   setSaved(false);
@@ -143,7 +143,14 @@ function AccountContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
           {error || auth.error ? (
             <Notice tone="error" message={error || auth.error!} />
           ) : null}
-          <Notice message="Seus campeonatos e estatísticas continuam neste dispositivo. Eles ainda não são enviados para sua conta." />
+          <Text variant="caption" color={colors.muted}>
+            Campeonatos deste dispositivo não são enviados automaticamente. Na
+            sala, você pode revisar e salvar uma cópia na conta.
+          </Text>
+          <Text variant="caption" color={colors.muted}>
+            Para jogar na nuvem, entre pelo convite do campeonato. Apelidos
+            iguais não vinculam participantes automaticamente.
+          </Text>
           <Button
             label="Sair da conta"
             variant="outline"
@@ -154,8 +161,8 @@ function AccountContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
       ) : (
         <>
           <Text color={colors.muted}>
-            Entre para manter seu perfil em uma conta. Você também pode
-            organizar todos os seus campeonatos sem cadastro.
+            Entre para criar ou acompanhar campeonatos na sua conta. Você também
+            pode organizar campeonatos neste dispositivo sem cadastro.
           </Text>
           {!auth.configured ? (
             <Notice message="As contas estão indisponíveis neste ambiente. Seus campeonatos locais continuam disponíveis." />

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, Button, Avatar } from "./ui";
 import { colors, fonts, tokens } from "../theme/tokens";
 import { useAppStore } from "../store/useAppStore";
+import { useDisplayIdentity } from "../hooks/useDisplayIdentity";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
 import { activeDestination, destinations } from "./navigation/destinations";
 import { FloatingNavigation } from "./navigation/FloatingNavigation";
@@ -94,7 +95,7 @@ function NavigationItem({
 export function AppHeader() {
   const { desktop, padding } = useResponsiveLayout(),
     insets = useSafeAreaInsets();
-  const profile = useAppStore((s) => s.profile);
+  const identity = useDisplayIdentity();
   const [focused, setFocused] = useState(false);
   return (
     <View style={[s.headerSurface, { paddingTop: insets.top }]}>
@@ -135,7 +136,8 @@ export function AppHeader() {
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={"Abrir perfil de " + profile.nickname}
+            accessibilityLabel={"Abrir perfil de " + identity.name}
+            accessibilityHint={identity.hint}
             onPress={() => router.navigate("/profile")}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
@@ -145,7 +147,7 @@ export function AppHeader() {
               pressed && { opacity: tokens.interaction.pressedOpacity },
             ]}
           >
-            <Avatar name={profile.nickname} />
+            <Avatar name={identity.name} />
           </Pressable>
         </View>
       </View>

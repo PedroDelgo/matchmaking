@@ -129,7 +129,9 @@ async function seedLocalState(page: Page) {
     },
   );
   await page.goto("/profile");
-  await expect(field(page, "Seu apelido")).toHaveValue("Competidor local");
+  await expect(field(page, "Apelido deste dispositivo")).toHaveValue(
+    "Competidor local",
+  );
   return page.evaluate((key) => localStorage.getItem(key), storageKey);
 }
 

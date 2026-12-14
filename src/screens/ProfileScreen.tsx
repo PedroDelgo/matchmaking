@@ -46,7 +46,7 @@ export function ProfileScreen() {
       <PageHeading
         eyebrow="SEU ESPAÇO"
         title="Perfil de competidor"
-        description="Um apelido, muitas disputas para contar."
+        description="A conta e o perfil deste dispositivo têm apelidos e dados independentes."
       />
       <AccountPanel />
       {draft.name.trim() ? (
@@ -64,11 +64,12 @@ export function ProfileScreen() {
             <Avatar name={profile.nickname} size={72} />
             <View style={{ flex: 1, gap: 6 }}>
               <Text variant="title">{profile.nickname}</Text>
-              <Chip label="Perfil local" />
+              <Chip label="Neste dispositivo" />
             </View>
           </View>
           <Field
-            label="Seu apelido"
+            label="Apelido deste dispositivo"
+            helper="Usado nos campeonatos locais. Não altera o apelido da conta."
             value={name}
             onChangeText={(v) => {
               setName(v);
@@ -79,7 +80,7 @@ export function ProfileScreen() {
             error={error}
           />
           <Button
-            label="Salvar perfil"
+            label="Salvar apelido local"
             icon="checkmark"
             onPress={() => {
               try {
@@ -91,10 +92,16 @@ export function ProfileScreen() {
               }
             }}
           />
-          {saved && <Notice tone="success" message="Apelido atualizado." />}
+          {saved && (
+            <Notice
+              tone="success"
+              message="Apelido deste dispositivo atualizado."
+            />
+          )}
           <Text variant="caption" color={colors.muted}>
-            Para contar suas estatísticas, use “Eu também vou jogar” na sala do
-            campeonato. Apelidos iguais não vinculam perfis automaticamente.
+            Para contar suas estatísticas locais, use “Eu também vou jogar” na
+            sala do campeonato. Apelidos iguais não vinculam perfis
+            automaticamente.
           </Text>
         </Panel>
         <View style={{ flex: 1, gap: 20 }}>
@@ -137,9 +144,10 @@ export function ProfileScreen() {
               <Chip label={`v${expo.version}`} />
             </View>
             <Text color={colors.muted}>
-              O Matchmaking organiza disputas entre amigos. Seus campeonatos e
-              este perfil local ficam neste dispositivo, mesmo ao entrar em uma
-              conta. Limpar os dados do aplicativo pode apagar esse histórico.
+              Os campeonatos criados neste dispositivo e este perfil local ficam
+              aqui. Entrar na conta não os envia automaticamente. Limpar os
+              dados deste dispositivo pode apagar esse histórico local. Os
+              campeonatos da conta aparecem na opção Conta das listas.
             </Text>
           </Panel>
         </View>

@@ -276,3 +276,73 @@ test("5.2: retomada da conta preserva source cloud e precede rascunho local", as
   expect(service.writes).toEqual([]);
   expect(service.blocked).toEqual([]);
 });
+
+test("5.2: conta e dispositivo têm identidades claras sem juntar históricos", async ({
+  page,
+}) => {
+  await seedProduct(page, [tournamentFixture("completed")]);
+  const service = await controlledAccount(page, { signedIn: true });
+  await page.goto("/");
+  await expect(
+    page.getByText("Bom te ver por aqui, Pedro da conta.", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  const original = await page.evaluate(() =>
+    JSON.stringify(
+      JSON.parse(localStorage.getItem("matchmaking-local-v1")!).state
+        .tournaments,
+    ),
+  );
+  await page
+    .getByRole("button", {
+      name: "Abrir perfil de Pedro da conta",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByLabel("Apelido da conta", { exact: true }),
+  ).toHaveValue("Pedro da conta");
+  await expect(
+    page.getByLabel("Apelido deste dispositivo", { exact: true }),
+  ).toHaveValue("Pedro local");
+  await expect(
+    page.getByText(
+      "Seus campeonatos e estatísticas continuam neste dispositivo. Eles ainda não são enviados para sua conta.",
+      { exact: true },
+    ),
+  ).toHaveCount(0);
+  await capture(page, "13-account-profile");
+  const localField = page.getByLabel("Apelido deste dispositivo", {
+    exact: true,
+  });
+  await localField.scrollIntoViewIfNeeded();
+  await capture(page, "14-device-profile");
+  await localField.fill("Pedrão local");
+  await page
+    .getByRole("button", { name: "Salvar apelido local", exact: true })
+    .click();
+  await expect(
+    page.getByText("Apelido deste dispositivo atualizado.", { exact: true }),
+  ).toBeVisible();
+  expect(service.writes).toEqual([]);
+  await page.getByRole("tab", { name: "Início", exact: true }).click();
+  await expect(
+    page.getByText("Bom te ver por aqui, Pedro da conta.", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Perfil", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Sair da conta", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: "Abrir perfil de Pedrão local",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("matchmaking-local-v1")!).state,
+  );
+  expect(saved.profile).toEqual({ id: "me", nickname: "Pedrão local" });
+  expect(JSON.stringify(saved.tournaments)).toBe(original);
+  expect(service.writes).toEqual(["/auth/v1/logout"]);
+  expect(service.blocked).toEqual([]);
+});

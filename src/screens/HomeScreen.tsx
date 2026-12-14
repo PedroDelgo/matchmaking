@@ -14,6 +14,7 @@ import { CloudListNotice } from "../components/CloudListNotice";
 import { useRemoteListRefresh } from "../hooks/useRemoteListRefresh";
 import { useAuth } from "../features/auth/AuthProvider";
 import { TournamentOriginFilter } from "../components/TournamentFilters";
+import { useDisplayIdentity } from "../hooks/useDisplayIdentity";
 
 function HomeCounters({
   total,
@@ -191,8 +192,8 @@ export function HomeScreen() {
     [source, setSource] = useState("all");
   const auth = useAuth();
   useRemoteListRefresh(remote.client);
-  const tournaments = useAppStore((s) => s.tournaments),
-    profile = useAppStore((s) => s.profile);
+  const tournaments = useAppStore((s) => s.tournaments);
+  const identity = useDisplayIdentity();
   const { desktop: wide, tablet, compact } = useResponsiveLayout();
   const total = tournaments.length + remote.items.length;
   const firstAccess =
@@ -218,7 +219,7 @@ export function HomeScreen() {
           }}
         >
           <Text variant="caption" color={colors.muted}>
-            Bom te ver por aqui, {profile.nickname}.
+            Bom te ver por aqui, {identity.name}.
           </Text>
           <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
             <View
@@ -230,7 +231,7 @@ export function HomeScreen() {
               }}
             />
             <Text variant="label" color={colors.muted}>
-              Sua arena de amigos
+              {identity.scope}
             </Text>
           </View>
         </View>
@@ -451,8 +452,8 @@ export function HomeScreen() {
             >
               <Icon name="phone-portrait-outline" color={colors.muted} />
               <Text variant="caption" color={colors.muted} style={{ flex: 1 }}>
-                Seus campeonatos ficam neste dispositivo. Prontos para a próxima
-                resenha.
+                Escolha onde salvar ao criar: neste dispositivo ou na sua conta.
+                Os campeonatos locais não são enviados automaticamente.
               </Text>
             </View>
           </View>

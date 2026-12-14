@@ -70,3 +70,15 @@ A inspeção inicial mostrou espaço excessivo em Ver todos e no aviso remoto da
 Validação nova: TypeScript e ESLint aprovados; **15/15 Jest** incluindo prioridade de conta sobre rascunho local sem mutação; **2/2 Chromium 390** aprovados depois do refinamento visual. Enter abre a disputa correta, filtros são limpos e a rota remota mantém `source=cloud`. Exportação aprovada; guarda da intro preservada. As outras quatro larguras serão validadas no gate final, não estão homologadas por este incremento isolado.
 
 Próximo incremento: deixar claros o perfil da conta, o perfil do dispositivo e os limites de envio/participação.
+
+## Incremento 4 — identidade, conta e dispositivo
+
+Implementado UX04. `useDisplayIdentity` fornece somente apresentação para Home e cabeçalho: conta usa seu apelido, perfil ainda pendente usa Sua conta e sessão anônima usa Convidado; sem sessão, usa o apelido deste dispositivo. Não faz leitura de rede, gravação ou vínculo. Conta conectada não herda o nome local silenciosamente.
+
+Perfil distingue `Apelido da conta` de `Apelido deste dispositivo`, com ações e ajuda específicas. O aviso genérico que parecia negar torneios já existentes na conta foi substituído por texto que se refere explicitamente aos campeonatos locais e à cópia voluntária. Participação continua sendo vínculo explícito por convite; nomes iguais não vinculam jogadores. Não foi criado histórico individual remoto. Auth e a orientação inicial também nomeiam o escopo do armazenamento.
+
+Validação nova: TypeScript e lint aprovados; **31/31 Jest em quatro suítes**, incluindo troca conta/dispositivo, convidado, atualização de perfil e limites de dados; **1/1 Chromium 390** aprovado para Home → Perfil → editar apelido local → Home → sair da conta. O teste comprova nome da conta preservado após editar o local, ausência de escrita remota na edição local, identidade local após logout e igualdade de todos os torneios persistidos. Serviços simulados. A tentativa inicial do roteiro capturava também texto de Home de uma rota oculta; o seletor foi restringido à tela visível, sem mudar produção.
+
+Capturas `13-account-profile.png` e `14-device-profile.png` foram inspecionadas. Os seletores de regressões anteriores de Perfil foram atualizados para os novos labels; suas asserções sobre ID, persistência, sessão e isolamento permanecem. A descrição final usa “dados independentes” para não sugerir uma tela de histórico remoto inexistente; as capturas serão renovadas no gate final.
+
+Próximo incremento: gate web nas cinco larguras, regressão local de criação/competição e verificação da integração da intro aprovada. Banco e serviços reais permanecerão fora dos roteiros desta entrega.

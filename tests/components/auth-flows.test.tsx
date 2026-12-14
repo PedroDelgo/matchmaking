@@ -312,7 +312,9 @@ test("perfil autenticado edita conta, mantém identidade e estatísticas locais 
   expect(
     ui.getByText("2 partidas disputadas · 100% de aproveitamento"),
   ).toBeTruthy();
-  expect(ui.getByLabelText("Seu apelido").props.value).toBe("Pedro");
+  expect(ui.getByLabelText("Apelido deste dispositivo").props.value).toBe(
+    "Pedro",
+  );
   await fireEvent.changeText(
     ui.getByLabelText("Apelido da conta"),
     "Ana da conta",

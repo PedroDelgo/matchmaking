@@ -86,15 +86,25 @@ test("perfil valida apelido e conserva identificador e estatísticas associadas"
   expect(
     ui.getByText("2 partidas disputadas · 100% de aproveitamento"),
   ).toBeTruthy();
-  await fireEvent.changeText(ui.getByLabelText("Seu apelido"), " ");
-  await fireEvent.press(ui.getByRole("button", { name: "Salvar perfil" }));
+  await fireEvent.changeText(
+    ui.getByLabelText("Apelido deste dispositivo"),
+    " ",
+  );
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Salvar apelido local" }),
+  );
   expect(ui.getByText("Digite seu apelido.")).toBeTruthy();
-  await fireEvent.changeText(ui.getByLabelText("Seu apelido"), "Pedrão");
-  await fireEvent.press(ui.getByRole("button", { name: "Salvar perfil" }));
+  await fireEvent.changeText(
+    ui.getByLabelText("Apelido deste dispositivo"),
+    "Pedrão",
+  );
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Salvar apelido local" }),
+  );
   expect(useAppStore.getState().profile).toEqual({
     id: "me",
     nickname: "Pedrão",
   });
-  expect(ui.getByText("Apelido atualizado.")).toBeTruthy();
+  expect(ui.getByText("Apelido deste dispositivo atualizado.")).toBeTruthy();
   expect(ui.getByText("Sobre sua arena")).toBeTruthy();
 });

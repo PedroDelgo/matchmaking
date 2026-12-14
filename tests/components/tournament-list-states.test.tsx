@@ -121,3 +121,15 @@ test("Home prioritizes an active cloud cup before local drafts without changing 
   expect(useAppStore.getState().tournaments).toBe(local);
   expect(local.map((cup) => cup.status)).toEqual(["draft", "completed"]);
 });
+
+test("a whitespace search never declares that an existing tournament history is empty", async () => {
+  const tournaments = [tournamentFixture("draft")];
+  useAppStore.setState({ tournaments });
+  const ui = await render(<TournamentsScreen />);
+  await fireEvent.changeText(ui.getByLabelText("Buscar campeonato"), "   ");
+  expect(ui.queryByText("Seu primeiro campeonato começa aqui.")).toBeNull();
+  expect(ui.getByRole("button", { name: "Limpar filtros" })).toBeTruthy();
+  await fireEvent.press(ui.getByRole("button", { name: "Limpar filtros" }));
+  expect(ui.getByRole("button", { name: "Abrir Copa de sábado" })).toBeTruthy();
+  expect(useAppStore.getState().tournaments).toBe(tournaments);
+});

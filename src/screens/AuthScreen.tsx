@@ -180,7 +180,11 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                 label={
                   continuation.importing
                     ? "Voltar ao campeonato"
-                    : "Abrir meu perfil"
+                    : returnTo === "create"
+                      ? "Continuar criação"
+                      : returnTo === "invite"
+                        ? "Voltar ao convite"
+                        : "Abrir meu perfil"
                 }
                 onPress={() => router.replace(continuation.destination)}
               />
@@ -324,11 +328,19 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             }}
           >
             <Button
-              label="Continuar sem conta"
+              label={
+                auth.session
+                  ? "Voltar ao início"
+                  : continuation.importing
+                    ? "Voltar ao campeonato local"
+                    : "Continuar sem conta"
+              }
               variant="ghost"
               onPress={() =>
                 router.replace(
-                  continuation.importing ? continuation.destination : "/",
+                  !auth.session && continuation.query
+                    ? continuation.destination
+                    : "/",
                 )
               }
               disabled={working}

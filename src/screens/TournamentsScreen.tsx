@@ -75,7 +75,7 @@ export function TournamentsScreen() {
       ) : (
         <TournamentListFeedback
           source={source}
-          filtering={filter !== "all" || !!search.trim()}
+          filtering={filter !== "all" || search.length > 0}
           onClear={() => {
             setFilter("all");
             setSearch("");

@@ -284,7 +284,9 @@ test("5.2: conta e dispositivo têm identidades claras sem juntar históricos", 
   const service = await controlledAccount(page, { signedIn: true });
   await page.goto("/");
   await expect(
-    page.getByText("Bom te ver por aqui, Pedro da conta.", { exact: true }).filter({ visible: true }),
+    page
+      .getByText("Bom te ver por aqui, Pedro da conta.", { exact: true })
+      .filter({ visible: true }),
   ).toBeVisible();
   const original = await page.evaluate(() =>
     JSON.stringify(
@@ -326,7 +328,9 @@ test("5.2: conta e dispositivo têm identidades claras sem juntar históricos", 
   expect(service.writes).toEqual([]);
   await page.getByRole("tab", { name: "Início", exact: true }).click();
   await expect(
-    page.getByText("Bom te ver por aqui, Pedro da conta.", { exact: true }).filter({ visible: true }),
+    page
+      .getByText("Bom te ver por aqui, Pedro da conta.", { exact: true })
+      .filter({ visible: true }),
   ).toBeVisible();
   await page.getByRole("tab", { name: "Perfil", exact: true }).click();
   await page
@@ -345,4 +349,24 @@ test("5.2: conta e dispositivo têm identidades claras sem juntar históricos", 
   expect(JSON.stringify(saved.tournaments)).toBe(original);
   expect(service.writes).toEqual(["/auth/v1/logout"]);
   expect(service.blocked).toEqual([]);
+});
+
+test("5.2: busca só com espaços oferece limpar filtro sem declarar histórico vazio", async ({
+  page,
+}) => {
+  await seedProduct(page, [tournamentFixture("draft")]);
+  await page.goto("/tournaments");
+  await page.getByLabel("Buscar campeonato", { exact: true }).fill("   ");
+  await expect(
+    page.getByText("Seu primeiro campeonato começa aqui.", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Limpar filtros", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Limpar filtros", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Abrir Copa de sábado", exact: true }),
+  ).toBeVisible();
 });

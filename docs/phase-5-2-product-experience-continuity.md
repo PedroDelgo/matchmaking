@@ -82,3 +82,57 @@ Validação nova: TypeScript e lint aprovados; **31/31 Jest em quatro suítes**,
 Capturas `13-account-profile.png` e `14-device-profile.png` foram inspecionadas. Os seletores de regressões anteriores de Perfil foram atualizados para os novos labels; suas asserções sobre ID, persistência, sessão e isolamento permanecem. A descrição final usa “dados independentes” para não sugerir uma tela de histórico remoto inexistente; as capturas serão renovadas no gate final.
 
 Próximo incremento: gate web nas cinco larguras, regressão local de criação/competição e verificação da integração da intro aprovada. Banco e serviços reais permanecerão fora dos roteiros desta entrega.
+
+## Incremento 5 — fechamento do gate web local
+
+UX01–04 e UX10 concluídos no recorte desta entrega. Foram ajustados também os labels de continuação quando a conta já está conectada: criação, convite e cópia apontam para os destinos nomeados. Sair do formulário sem autenticar conserva a intenção local; não cria conta, vínculo ou cópia. Três regressões específicas cobrem esses retornos.
+
+| Verificação final nova | Resultado |
+| --- | --- |
+| TypeScript e ESLint | Aprovados |
+| Jest completo | **298/298 testes, 44/44 suítes**, sem skips |
+| Produto e jornada local, 320/375/390/768/1440 | **65/65**, zero falhas/skips/flaky; `playwright-product-verified.json` |
+| Integração da intro aprovada, 390/1440 | **10/10**, zero falhas/skips/flaky; `playwright-intro-final.json` |
+| Complemento: busca só com espaços, cinco larguras | **5/5**, zero falhas/skips/flaky; `playwright-whitespace-final.json` |
+| Exportação e entrega HTTP do MP4 | Aprovadas; 707.790 bytes e SHA-256 original, MIME, Range/sufixo/416/HEAD/cache/HTML preto preservados |
+| Integridade da base | **14 arquivos protegidos idênticos**; domínio, store, AuthProvider/cliente, sincronização, backend e migrations sem alterações |
+
+A matriz de 65 contém oito cenários específicos da Fase 5.2 mais cinco regressões existentes de interface/competição, em cinco larguras. Abrange primeiro acesso, fontes indisponíveis, perfil, busca/filtros, criação com rascunho/revisão, participantes, sorteios 4/16, resultados, correção/recarga, estatísticas e campeão. A intro tem recorte separado: vídeo até `ended` em 4 s, interface liberada, conta preparada em paralelo sem duplicar user/profile, convite preservado com consulta única, reduced motion sem MP4 e campeão aguardando a liberação da apresentação. Os testes novos não sobrescrevem as capturas canônicas da intro aprovada.
+
+A primeira matriz ampla registrou **63/65**: o teste antigo de geometria desktop/tablet ainda supunha rascunho antes da disputa ativa. A expectativa passou a usar a nova ordem; as asserções de colunas/alinhamento e todas as verificações funcionais foram mantidas. A matriz completa foi repetida e passou 65/65. O relatório inicial permanece em `playwright-product-final.json`, traces em `product-final/`, capturas anteriores em `first-run-screenshots/`.
+
+Depois da matriz, foi reproduzida uma borda real de UX03 em Jest: uma busca de três espaços podia mostrar primeiro campeonato apesar de haver torneios. O feedback passou a considerar qualquer texto digitado como filtro, em acordo com a filtragem existente; não houve mudança de consulta ou normalização. O teste falhou antes da correção e passou depois. Foram repetidos TypeScript, lint, Jest completo/exportação e um recorte novo de cinco larguras para essa única mudança. Não se somam os 63 sucessos iniciais à matriz aprovada; os relatórios de 65, 10 e 5 permanecem separados. A reprodução dos três arquivos de produto agora executa **70 casos** (inclui o caso adicional).
+
+### Evidência visual e limites
+
+Pasta ignorada: **`.artifacts/phase5-2/20261214/`**. São **70 capturas de produto**: 14 estados em cada largura. Inspecionadas sala, Home com atividade, lista, conta/dispositivo, loading/erro e filtro local, incluindo representações em todas as cinco larguras. Preservados cores, tipografia, contraste de superfícies e nomes; não foi observado overflow horizontal da página nos estados capturados. Os testes verificam a geometria da página em cada captura.
+
+Em 390 × 844, a prova controlada mediu input em **y=604**, Adicionar em **y=664–713**, primeiro card da Home em **y=427** e da lista em **y=488**; ambos os cards têm **275 px** de altura. As capturas históricas de 5.1 tinham conteúdo/fixtures diferentes, portanto esses números não são um benchmark humano comparável. Em telas menores, nome comprido ou mais linhas podem exigir rolagem; a reserva e o comportamento da navegação foram preservados.
+
+Exemplos: [sala 390](../.artifacts/phase5-2/20261214/screenshots/390/01-lobby-primary-action.png), [Home 390](../.artifacts/phase5-2/20261214/screenshots/390/09-home-with-activity.png), [lista 390](../.artifacts/phase5-2/20261214/screenshots/390/10-history-compact.png), [Home 320](../.artifacts/phase5-2/20261214/screenshots/320/09-home-with-activity.png), [lista 768](../.artifacts/phase5-2/20261214/screenshots/768/10-history-compact.png), [Home 1440](../.artifacts/phase5-2/20261214/screenshots/1440/09-home-with-activity.png), [conta](../.artifacts/phase5-2/20261214/screenshots/390/13-account-profile.png) e [dispositivo](../.artifacts/phase5-2/20261214/screenshots/390/14-device-profile.png).
+
+`validation-summary.json` consolida relatórios e medições; `final-integrity.json` registra a comparação com a base; `protected-intro-verification.json` registra os hashes; `export-verification.json` comprova a entrega HTTP. Os 22 bundles foram verificados quanto a marcadores de chave privada PEM e `sb_secret_`; não foram encontrados. É uma verificação limitada de padrões, não certificação geral de segredos. Evidências, configuração pública local e scripts operacionais não foram versionados.
+
+Auth/convites/importação nas provas novas usam respostas HTTP sintéticas, com demais serviços bloqueados. Não comprovam autorização, entrega Realtime ou PostgreSQL reais. Não foram criadas/removidas contas ou fixtures no banco, nem comparados hashes do banco; os dados preservados nas provas são dos contextos isolados de navegador. Contratos e código dessas camadas foram conferidos sem alteração. Safari/Firefox, teclado virtual nativo, leitores de tela e runtime Android/iOS não foram homologados. A intro aprovada conserva integralmente seus limites e sua transição de 500 ms.
+
+### Continuidade e reprodução
+
+Commits incrementais: `3772310` (base/aceite), `c39db17` (sala e cópia), `d02f572` (estados), `8d0d6b1` (retomada/densidade), `e097964` (identidade). O gate e seus últimos ajustes integram o commit `fix(ux): finalize continuation feedback and phase 5.2 regression coverage`. README e links de continuidade pertencem ao fechamento documental posterior.
+
+Prévia atual: **http://127.0.0.1:8082**, usando a exportação final e o preview HTTP aprovado. Para iniciar o preview padrão em um terminal livre: `npm.cmd run preview`, porta **8081**; reiniciar um processo antigo é necessário para carregar o script atualizado. A configuração pública de build manteve Auth em `127.0.0.1:54321` e API em `127.0.0.1:8090`, sem alterar `.env`. Esses serviços não foram iniciados por esta entrega.
+
+```powershell
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd test -- --silent
+npm.cmd run build:web
+$env:PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = "$env:LOCALAPPDATA\ms-playwright\chromium-1254\chrome-win64\chrome.exe"
+node node_modules/@playwright/test/cli.js test e2e/product-experience-phase5-2.spec.ts e2e/interface.spec.ts e2e/tournament.spec.ts
+node node_modules/@playwright/test/cli.js test e2e/phase5-2-intro-regression.spec.ts --project=mobile-390 --project=desktop
+```
+
+Os comandos acima usam o preview padrão atualizado em 8081. Para a prévia de revisão em 8082, acrescentar `--config .artifacts/phase5-2/20261214/playwright.config.ts`. As fixtures de conta pressupõem a configuração pública local já existente; elas interceptam HTTP/Realtime e não acessam contas reais. Não executar os runners integrados antigos para simplesmente abrir o app.
+
+**Próximo passo: revisão do produto e priorização da Fase 5.3**, sem iniciá-la automaticamente. Permanecem UX05–09 (formato/densidade de criação, falso alerta de apelido ao editar, ranking/detalhes e foco de erro), além da organização de convites. Modalidades novas, histórico individual remoto, recursos sociais e busca global no servidor continuam no plano futuro. A aprovação visual da intro não é uma aprovação automática das mudanças da Fase 5.2.
+
+Branch de entrega `feat/product-experience-phase5-2`; `main` continua em `5118c1c` e a branch da intro em `7b3ac04`. Sem push, merge, deploy ou build Android. A conferência de worktree após os commits finais consta no relatório de entrega.

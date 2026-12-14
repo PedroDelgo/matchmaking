@@ -100,6 +100,43 @@ test("login returns to the local import intent and carries it through sign-up", 
   expect(useAppStore.getState().profile).toBe(before.profile);
 });
 
+test.each([
+  {
+    returnTo: "create",
+    label: "Continuar criação",
+    destination: "/tournament/create",
+  },
+  { returnTo: "invite", label: "Voltar ao convite", destination: "/invite" },
+])(
+  "connected account labels the $returnTo continuation accurately",
+  async ({ returnTo, label, destination }) => {
+    auth.status = "authenticated";
+    auth.session = session();
+    auth.profile = remoteProfile();
+    jest.mocked(useLocalSearchParams).mockReturnValue({ returnTo });
+    const ui = await render(<AuthScreen mode="sign-in" />);
+    await fireEvent.press(ui.getByRole("button", { name: label }));
+    expect(router.replace).toHaveBeenLastCalledWith(destination);
+    expect(auth.signIn).not.toHaveBeenCalled();
+  },
+);
+
+test("leaving import login without signing in preserves the local destination", async () => {
+  jest
+    .mocked(useLocalSearchParams)
+    .mockReturnValue({ returnTo: "import", localTournamentId: "completed" });
+  const before = useAppStore.getState().tournaments;
+  const ui = await render(<AuthScreen mode="sign-in" />);
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Voltar ao campeonato local" }),
+  );
+  expect(router.replace).toHaveBeenLastCalledWith(
+    "/tournament/completed/lobby?showImport=1",
+  );
+  expect(auth.signIn).not.toHaveBeenCalled();
+  expect(useAppStore.getState().tournaments).toBe(before);
+});
+
 test("login valida campos, protege senha e usa o método real da fronteira", async () => {
   const ui = await render(<AuthScreen mode="sign-in" />);
   await fireEvent.press(ui.getByRole("button", { name: "Entrar" }));

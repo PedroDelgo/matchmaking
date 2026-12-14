@@ -117,7 +117,7 @@ Auth/convites/importação nas provas novas usam respostas HTTP sintéticas, com
 
 ### Continuidade e reprodução
 
-Commits incrementais: `3772310` (base/aceite), `c39db17` (sala e cópia), `d02f572` (estados), `8d0d6b1` (retomada/densidade), `e097964` (identidade). O gate e seus últimos ajustes integram o commit `fix(ux): finalize continuation feedback and phase 5.2 regression coverage`. README e links de continuidade pertencem ao fechamento documental posterior.
+Commits incrementais: `3772310` (base/aceite), `c39db17` (sala e cópia), `d02f572` (estados), `8d0d6b1` (retomada/densidade), `e097964` (identidade) e **`b06af0d`** (gate, retornos Auth e borda da busca). README, registro de aprovação da intro e links de continuidade pertencem ao commit `docs: close phase 5.2 and record preserved intro approval`.
 
 Prévia atual: **http://127.0.0.1:8082**, usando a exportação final e o preview HTTP aprovado. Para iniciar o preview padrão em um terminal livre: `npm.cmd run preview`, porta **8081**; reiniciar um processo antigo é necessário para carregar o script atualizado. A configuração pública de build manteve Auth em `127.0.0.1:54321` e API em `127.0.0.1:8090`, sem alterar `.env`. Esses serviços não foram iniciados por esta entrega.
 

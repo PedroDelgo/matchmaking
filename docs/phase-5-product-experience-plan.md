@@ -2,6 +2,8 @@
 
 Data: **14/12/2026**. Base: `main`, HEAD **`c616e1c`**, worktree inicialmente limpo. Entrega: diagnóstico e planejamento; nenhuma implementação de produto.
 
+> Atualização posterior: a intro cinematográfica foi aprovada pelo proprietário e a Fase 5.2 foi implementada sobre `7b3ac04`, preservando integralmente essa base. Resultados, commits e continuidade em [phase-5-2-product-experience-continuity.md](phase-5-2-product-experience-continuity.md). O diagnóstico abaixo preserva o estado auditado antes da implementação; UX01–04 e UX10 agora têm a entrega web local descrita na continuidade. Os demais incrementos continuam sujeitos à priorização própria.
+
 ## 1. Diagnóstico e escopo
 
 O Matchmaking já permite organizar e concluir uma disputa entre amigos. A identidade tem personalidade, o mata-mata funciona e existe uma base consistente de confirmação, recuperação e acesso por convite. A principal oportunidade agora é **tornar a próxima ação evidente e explicar melhor dispositivo, conta e participação**. Acrescentar formatos ou funções sociais antes disso aumentaria a complexidade de uma experiência que já exige bastante rolagem no celular.

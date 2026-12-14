@@ -2,6 +2,8 @@
 
 Data: 14/12/2026. Branch `feat/cinematic-video-intro`, criada de `main` limpa em `5118c1c`. Entrega independente da Fase 5.2. Sem push, merge, deploy, banco, migrations ou builds Android.
 
+> Atualização posterior: o proprietário do produto confirmou a **aprovação visual** da intro nesta conversa. A Fase 5.2 parte integralmente de `7b3ac04`; sua continuidade está em [phase-5-2-product-experience-continuity.md](phase-5-2-product-experience-continuity.md). A implementação e a estética aprovadas permanecem preservadas; as pendências de aprovação humana abaixo descrevem o fechamento histórico anterior a essa confirmação.
+
 ## Incremento 0 — auditoria e referência
 
 Relidos Fases 4/5.1, layout, BrandExperience/BrandIntro, sessão, PresentationContext, preferências e testes. Providers, Stack e tela real permanecem montados sob a camada visual. Política `matchmaking-brand-intro-v1` e fallback de sessão em memória serão preservados.

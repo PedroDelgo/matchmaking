@@ -14,6 +14,8 @@ A [Fase 4 — Motion System e Identidade Animada](docs/phase-4-motion-continuity
 
 A [integração Cinematic Video Intro](docs/cinematic-intro-continuity.md) substitui apenas a abertura visual da Fase 4 pelo MP4 oficial de **4 s, 1080 × 1920, 60 FPS, 708 KB, sem áudio**. Na web, o vídeo termina por evento real e revela a interface com crossfade de **500 ms**; sessão por aba, rotas, reduced motion e apresentações competitivas são preservados. Nativo conserva fallback estático, sem biblioteca de vídeo nova. Evidências, verificações e limites estão na continuidade; a Fase 5.2 permanece fora desta entrega.
 
+A [Fase 5.1 — auditoria de produto](docs/phase-5-product-experience-plan.md) registra o diagnóstico e o roadmap. A [Fase 5.2 — orientação e tarefa principal](docs/phase-5-2-product-experience-continuity.md) foi implementada sobre a intro aprovada em `7b3ac04`, na branch `feat/product-experience-phase5-2`: participantes antes da importação, Home orientada à retomada, listas com loading/erro/vazio distintos, conta/dispositivo identificados e retorno da cópia após login com nova confirmação. A intro permanece intacta por hash de 14 arquivos protegidos. Validação: **298 Jest / 44 suítes**, **65/65 casos web nas cinco larguras**, complemento de busca **5/5** e integração da intro **10/10**. A nuvem usa fixtures HTTP nesta prova; Auth/Realtime reais não foram revalidados. Commits/evidências/limites estão na continuidade. Sem push, merge na main ou deploy; Fase 5.3 ainda não iniciada.
+
 ## Tecnologias
 
 - Expo SDK 58, React Native 0.88.1, React 19.3 e React Native Web.

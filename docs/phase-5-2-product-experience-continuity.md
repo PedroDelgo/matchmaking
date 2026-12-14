@@ -48,3 +48,13 @@ Validação nova: TypeScript aprovado; **26/26 Jest em quatro suítes**, incluin
 As duas tentativas iniciais do navegador encontraram problemas na fixture: seletor de texto também capturava uma rota anterior mantida oculta pelo router, e o retorno simulado da importação omitia o snapshot exigido pelo cliente. Foram corrigidos o escopo visível e o retorno completo, sem alterar o contrato de produção ou remover asserções. Relatórios `playwright-increment1*.json` preservam as tentativas e a execução corrigida; não somar seus números como uma única matriz.
 
 Próximo incremento: separar estados de carregamento, falha e vazio nas listas, preservando dados já carregados e a paginação existente.
+
+## Incremento 2 — estados honestos nas listas
+
+Implementado UX03 em Home e Torneios. `TournamentListFeedback` só declara vazio após consulta concluída; espera de conta, consulta, erro/offline/acesso encerrado e busca sem resultados recebem tratamentos distintos. `CloudListNotice` mantém retry e paginação e informa quando os cards anteriores continuam disponíveis. O filtro local não mostra avisos nem controles da nuvem. Nenhum estado do cliente remoto foi reimplementado e nenhum dado foi descartado pela UI.
+
+Busca e contagem continuam restritas aos itens carregados; o aviso de paginação explicita esse limite. Não houve busca nova no servidor. Um resultado confirmado vazio é diferente de uma busca sem correspondência, que oferece Limpar filtros. A primeira Home sem conta conserva sua ação de primeiro campeonato.
+
+Validação nova: TypeScript, **14/14 Jest** (estados e fluxos de Home/Perfil) e **3/3 cenários Chromium 390** aprovados. O navegador percorre consulta retida → falha → retry → vazio confirmado nas duas listas; outra prova conserva um card remoto após erro e isola o filtro local. Capturas `03`–`08` em `screenshots/390/`; erro e card preservado foram inspecionados. Serviços simulados, sem escrita externa. A primeira checagem TypeScript encontrou `updatedAt` inexistente na fixture local; a fixture passou a usar `createdAt`, sem mudar o domínio.
+
+Próximo incremento: aproximar cards/ações na Home com atividade e compactar a lista operacional, mantendo foco, nomes, origem e destinos.

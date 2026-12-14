@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { Shell } from "../components/Shell";
-import { Text, Button, PageHeading, EmptyState, Field } from "../components/ui";
+import { Text, Button, PageHeading, Field } from "../components/ui";
+import { TournamentListFeedback } from "../components/TournamentListFeedback";
 import { TournamentGrid } from "../components/TournamentGrid";
 import { useAppStore } from "../store/useAppStore";
 import { colors } from "../theme/tokens";
@@ -32,8 +33,7 @@ export function TournamentsScreen() {
         .toLocaleLowerCase("pt-BR")
         .includes(search.toLocaleLowerCase("pt-BR")),
   );
-  const count = list.length + cloud.length,
-    total = all.length + remote.items.length;
+  const count = list.length + cloud.length;
   return (
     <Shell>
       <PageHeading
@@ -87,13 +87,7 @@ export function TournamentsScreen() {
           ))}
         </View>
       </View>
-      <CloudListNotice />
-      {source === "cloud" && !remote.client ? (
-        <Text style={{ marginBottom: 20 }}>
-          Entre na sua conta para acessar seus campeonatos na nuvem. Os
-          campeonatos deste dispositivo continuam disponíveis.
-        </Text>
-      ) : null}
+      {source !== "local" ? <CloudListNotice /> : null}
       {count ? (
         <>
           <Text
@@ -106,23 +100,14 @@ export function TournamentsScreen() {
           <TournamentGrid tournaments={list} summaries={cloud} />
         </>
       ) : (
-        <EmptyState
-          title={
-            total
-              ? "Nenhum campeonato por aqui."
-              : "Seu primeiro campeonato começa aqui."
-          }
-          description={
-            total
-              ? "Tente outro nome ou filtro."
-              : "Crie uma disputa e transforme a resenha em campeonato."
-          }
-          actionLabel={total ? "Limpar filtros" : "Criar campeonato"}
-          onAction={() =>
-            total
-              ? (setFilter("all"), setSearch(""), setSource("all"))
-              : router.push("/tournament/create")
-          }
+        <TournamentListFeedback
+          source={source}
+          filtering={filter !== "all" || !!search.trim()}
+          onClear={() => {
+            setFilter("all");
+            setSearch("");
+            setSource("all");
+          }}
         />
       )}
     </Shell>

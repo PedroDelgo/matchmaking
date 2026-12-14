@@ -78,7 +78,9 @@ test("5.2: login retorna à intenção de cópia e exige confirmar novamente", a
     /\/tournament\/import-intent\/lobby\?showImport=1$/,
   );
   await expect(
-    page.getByText("Salvar uma cópia na nuvem", { exact: true }).filter({ visible: true }),
+    page
+      .getByText("Salvar uma cópia na nuvem", { exact: true })
+      .filter({ visible: true }),
   ).toBeVisible();
   expect(
     service.writes.filter((path) => path === "/tournament-imports"),
@@ -104,5 +106,87 @@ test("5.2: login retorna à intenção de cópia e exige confirmar novamente", a
       ),
     ),
   ).toBe(original);
+  expect(service.blocked).toEqual([]);
+});
+
+for (const path of ["/", "/tournaments"]) {
+  test(`5.2: ${path} separa consulta, falha e vazio confirmado`, async ({
+    page,
+  }) => {
+    await seedProduct(page, []);
+    const service = await controlledAccount(page, {
+      signedIn: true,
+      list: "loading",
+    });
+    try {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(
+        page.getByText("Buscando campeonatos na nuvem…", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Seu primeiro campeonato começa aqui.", { exact: true }),
+      ).toHaveCount(0);
+      await capture(page, path === "/" ? "03-home-loading" : "04-list-loading");
+      service.releaseList("error");
+      await expect(
+        page.getByRole("button", { name: "Tentar novamente", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Seu primeiro campeonato começa aqui.", { exact: true }),
+      ).toHaveCount(0);
+      await capture(page, path === "/" ? "05-home-error" : "06-list-error");
+      service.list = "success";
+      await page
+        .getByRole("button", { name: "Tentar novamente", exact: true })
+        .click();
+      await expect(
+        page.getByText("Seu primeiro campeonato começa aqui.", { exact: true }),
+      ).toBeVisible();
+      expect(service.blocked).toEqual([]);
+    } finally {
+      service.releaseList("success");
+    }
+  });
+}
+
+test("5.2: erro de atualização conserva cards e não contamina o filtro local", async ({
+  page,
+}) => {
+  const cloudId = "22222222-2222-4222-8222-222222222222";
+  await seedProduct(page, []);
+  const service = await controlledAccount(page, {
+    signedIn: true,
+    cups: { [cloudId]: tournamentFixture("active", "cloud-active") },
+  });
+  await page.goto("/tournaments");
+  const card = page.getByRole("button", {
+    name: "Abrir Liga dos amigos",
+    exact: true,
+  });
+  await expect(card).toBeVisible();
+  service.list = "error";
+  await page
+    .getByRole("button", { name: "Atualizar nuvem", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Tentar novamente", exact: true }),
+  ).toBeVisible();
+  await expect(card).toBeVisible();
+  await expect(
+    page.getByText("Os campeonatos já carregados continuam visíveis.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await capture(page, "07-list-keeps-loaded-cards");
+  await page
+    .getByRole("button", { name: "Neste dispositivo", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Tentar novamente", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Nenhum campeonato neste dispositivo.", { exact: true }),
+  ).toBeVisible();
+  await capture(page, "08-local-list-isolated");
   expect(service.blocked).toEqual([]);
 });

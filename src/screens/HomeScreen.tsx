@@ -2,14 +2,8 @@ import React, { useState } from "react";
 import { View, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Shell } from "../components/Shell";
-import {
-  Text,
-  Button,
-  Panel,
-  Icon,
-  SectionTitle,
-  EmptyState,
-} from "../components/ui";
+import { Text, Button, Panel, Icon, SectionTitle } from "../components/ui";
+import { TournamentListFeedback } from "../components/TournamentListFeedback";
 import { Motion } from "../components/Motion";
 import { TournamentGrid } from "../components/TournamentGrid";
 import { useAppStore } from "../store/useAppStore";
@@ -332,32 +326,10 @@ export function HomeScreen() {
               />
             ))}
           </View>
-          <CloudListNotice />
-          {source === "cloud" && remote.items.length === 0 ? (
-            <EmptyState
-              title="Seus campeonatos na nuvem aparecem aqui."
-              description={
-                remote.client
-                  ? "Crie uma disputa na sua conta ou salve uma cópia de um campeonato deste dispositivo."
-                  : "Entre na sua conta para guardar e recuperar suas disputas."
-              }
-              actionLabel={
-                remote.client ? "Criar campeonato" : "Entrar na minha conta"
-              }
-              onAction={() =>
-                router.push(
-                  remote.client ? "/tournament/create" : "/auth/sign-in",
-                )
-              }
-            />
-          ) : source === "local" && tournaments.length === 0 ? (
-            <EmptyState
-              title="Nenhum campeonato neste dispositivo."
-              description="Você pode criar uma disputa local sem conta e sem internet."
-              actionLabel="Criar campeonato"
-              onAction={() => router.push("/tournament/create")}
-            />
-          ) : total ? (
+          {source !== "local" ? <CloudListNotice /> : null}
+          {(source !== "cloud" ? tournaments.length : 0) +
+            (source !== "local" ? remote.items.length : 0) >
+          0 ? (
             <TournamentGrid
               tournaments={
                 source === "cloud"
@@ -377,11 +349,10 @@ export function HomeScreen() {
               }
             />
           ) : (
-            <EmptyState
-              title="Seu primeiro campeonato começa aqui."
-              description="Junte a galera. Escolha a disputa. O resto a gente organiza com você."
-              actionLabel="Criar meu primeiro campeonato"
-              onAction={() => router.push("/tournament/create")}
+            <TournamentListFeedback
+              context="home"
+              source={source}
+              onClear={() => setSource("all")}
             />
           )}
         </View>

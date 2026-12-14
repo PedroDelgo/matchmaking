@@ -138,7 +138,7 @@ export async function controlledAccount(
             .length,
           totalMatches: t.capacity - 1,
           createdAt: t.createdAt,
-          updatedAt: t.updatedAt,
+          updatedAt: t.createdAt,
         }),
       );
       return send({ items, nextCursor: null });

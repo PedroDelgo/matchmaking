@@ -10,6 +10,10 @@ import { colors } from "../theme/tokens";
 import { useRemoteTournaments } from "../features/tournaments/remote/RemoteProvider";
 import { CloudListNotice } from "../components/CloudListNotice";
 import { useRemoteListRefresh } from "../hooks/useRemoteListRefresh";
+import {
+  TournamentOriginFilter,
+  TournamentStatusFilter,
+} from "../components/TournamentFilters";
 export function TournamentsScreen() {
   const remote = useRemoteTournaments(),
     [source, setSource] = useState("all");
@@ -37,9 +41,7 @@ export function TournamentsScreen() {
   return (
     <Shell>
       <PageHeading
-        eyebrow="SUA ARENA"
         title="Meus campeonatos"
-        description="Toda disputa tem uma história. Organize a próxima por aqui."
         action={
           <Button
             label="Criar campeonato"
@@ -48,44 +50,15 @@ export function TournamentsScreen() {
           />
         }
       />
-      <View style={{ gap: 20, marginBottom: 28 }}>
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {[
-            { id: "all", label: "Todas as origens" },
-            { id: "local", label: "Neste dispositivo" },
-            { id: "cloud", label: "Na nuvem" },
-          ].map((s) => (
-            <Button
-              key={s.id}
-              label={s.label}
-              variant={source === s.id ? "secondary" : "outline"}
-              accessibilityState={{ selected: source === s.id }}
-              onPress={() => setSource(s.id)}
-            />
-          ))}
-        </View>
+      <View style={{ gap: 16, marginBottom: 20 }}>
+        <TournamentOriginFilter value={source} onChange={setSource} />
         <Field
           label="Buscar campeonato"
           placeholder="Procure pelo nome"
           value={search}
           onChangeText={setSearch}
         />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {[
-            { id: "all", label: "Todos" },
-            { id: "draft", label: "Em preparação" },
-            { id: "active", label: "Em andamento" },
-            { id: "completed", label: "Concluídos" },
-          ].map((f) => (
-            <Button
-              key={f.id}
-              label={f.label}
-              variant={filter === f.id ? "secondary" : "outline"}
-              accessibilityState={{ selected: filter === f.id }}
-              onPress={() => setFilter(f.id)}
-            />
-          ))}
-        </View>
+        <TournamentStatusFilter value={filter} onChange={setFilter} />
       </View>
       {source !== "local" ? <CloudListNotice /> : null}
       {count ? (
@@ -97,7 +70,7 @@ export function TournamentsScreen() {
           >
             {count} campeonato{count === 1 ? "" : "s"}
           </Text>
-          <TournamentGrid tournaments={list} summaries={cloud} />
+          <TournamentGrid compact tournaments={list} summaries={cloud} />
         </>
       ) : (
         <TournamentListFeedback

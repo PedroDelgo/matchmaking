@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Shell } from "../components/Shell";
-import { Text, Button, Panel, Icon, SectionTitle } from "../components/ui";
+import { Text, Button, Panel, Icon } from "../components/ui";
 import { TournamentListFeedback } from "../components/TournamentListFeedback";
 import { Motion } from "../components/Motion";
 import { TournamentGrid } from "../components/TournamentGrid";
@@ -12,6 +12,63 @@ import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
 import { useRemoteTournaments } from "../features/tournaments/remote/RemoteProvider";
 import { CloudListNotice } from "../components/CloudListNotice";
 import { useRemoteListRefresh } from "../hooks/useRemoteListRefresh";
+import { useAuth } from "../features/auth/AuthProvider";
+import { TournamentOriginFilter } from "../components/TournamentFilters";
+
+function HomeCounters({
+  total,
+  ongoing,
+  finished,
+  wide,
+}: {
+  total: number;
+  ongoing: number;
+  finished: number;
+  wide: boolean;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+        paddingVertical: 24,
+        marginBottom: 24,
+      }}
+    >
+      {[
+        { n: total, label: "Campeonatos", icon: "trophy-outline" as const },
+        { n: ongoing, label: "Em andamento", icon: "flash-outline" as const },
+        {
+          n: finished,
+          label: "Concluídos",
+          icon: "checkmark-circle-outline" as const,
+        },
+      ].map((stat, i) => (
+        <View
+          key={stat.label}
+          style={{
+            flex: 1,
+            flexDirection: wide ? "row" : "column",
+            alignItems: wide ? "center" : "flex-start",
+            gap: wide ? 14 : 6,
+            paddingLeft: i ? (wide ? 32 : 16) : 0,
+            borderLeftWidth: i ? 1 : 0,
+            borderLeftColor: colors.border,
+          }}
+        >
+          {wide && <Icon name={stat.icon} size={24} color={colors.muted} />}
+          <Text variant="title" style={{ fontSize: 34, lineHeight: 38 }}>
+            {String(stat.n).padStart(2, "0")}
+          </Text>
+          <Text variant="caption" color={colors.muted}>
+            {stat.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 function BracketArtwork() {
   return (
@@ -132,11 +189,16 @@ function BracketArtwork() {
 export function HomeScreen() {
   const remote = useRemoteTournaments(),
     [source, setSource] = useState("all");
+  const auth = useAuth();
   useRemoteListRefresh(remote.client);
   const tournaments = useAppStore((s) => s.tournaments),
     profile = useAppStore((s) => s.profile);
   const { desktop: wide, tablet, compact } = useResponsiveLayout();
   const total = tournaments.length + remote.items.length;
+  const firstAccess =
+    total === 0 &&
+    auth.status !== "initializing" &&
+    (!remote.client || remote.status === "success");
   const ongoing = [...tournaments, ...remote.items].filter(
       (t) => t.status === "active",
     ).length,
@@ -152,7 +214,7 @@ export function HomeScreen() {
             justifyContent: "space-between",
             alignItems: wide ? "center" : "flex-start",
             gap: 8,
-            marginBottom: 24,
+            marginBottom: firstAccess ? 24 : 12,
           }}
         >
           <Text variant="caption" color={colors.muted}>
@@ -172,181 +234,167 @@ export function HomeScreen() {
             </Text>
           </View>
         </View>
-        <View
-          style={{
-            flexDirection: wide ? "row" : "column",
-            backgroundColor: colors.surfaceContrast,
-            borderRadius: tokens.radius.hero,
-            overflow: "hidden",
-            padding: wide ? tokens.spacing.xxl : tokens.spacing.section,
-            alignItems: wide ? "center" : undefined,
-            minHeight: wide ? 350 : undefined,
-          }}
-        >
-          <View style={{ flex: 1, gap: 18, zIndex: 1 }}>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-            >
+        {firstAccess ? (
+          <View
+            style={{
+              flexDirection: wide ? "row" : "column",
+              backgroundColor: colors.surfaceContrast,
+              borderRadius: tokens.radius.hero,
+              overflow: "hidden",
+              padding: wide ? tokens.spacing.xxl : tokens.spacing.section,
+              alignItems: wide ? "center" : undefined,
+              minHeight: wide ? 350 : undefined,
+            }}
+          >
+            <View style={{ flex: 1, gap: 18, zIndex: 1 }}>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+              >
+                <View
+                  style={{
+                    height: 2,
+                    width: 22,
+                    backgroundColor: colors.primary,
+                  }}
+                />
+                <Text variant="label" color={colors.primary}>
+                  A DISPUTA COMEÇA AQUI
+                </Text>
+              </View>
+              <Text
+                variant="display"
+                color={colors.white}
+                accessibilityRole="header"
+                style={
+                  wide
+                    ? typography.hero.desktop
+                    : tablet
+                      ? typography.hero.tablet
+                      : typography.hero.mobile
+                }
+              >
+                Bora competir?
+              </Text>
+              <Text
+                color={colors.inverseMuted}
+                style={{
+                  maxWidth: 400,
+                  fontSize: wide ? 16 : 14,
+                  lineHeight: 26,
+                }}
+              >
+                Crie campeonatos, desafie seus amigos e descubra quem é o
+                melhor.
+              </Text>
               <View
                 style={{
-                  height: 2,
-                  width: 22,
-                  backgroundColor: colors.primary,
+                  flexDirection: wide ? "row" : "column",
+                  gap: 10,
+                  alignItems: wide ? "center" : "flex-start",
+                  marginTop: 6,
                 }}
-              />
-              <Text variant="label" color={colors.primary}>
-                A DISPUTA COMEÇA AQUI
-              </Text>
+              >
+                <Button
+                  label="Criar campeonato"
+                  size="large"
+                  style={compact ? { alignSelf: "stretch" } : undefined}
+                  icon="add"
+                  onPress={() => router.push("/tournament/create")}
+                />
+                <Button
+                  label="Entrar com código"
+                  variant="inverse"
+                  icon="enter-outline"
+                  style={compact ? { alignSelf: "stretch" } : undefined}
+                  onPress={() => router.push("/invite")}
+                />
+              </View>
             </View>
+            {wide && (
+              <View style={{ width: 380, alignItems: "center" }}>
+                <BracketArtwork />
+              </View>
+            )}
+          </View>
+        ) : (
+          <View
+            style={{
+              backgroundColor: colors.surfaceContrast,
+              borderRadius: tokens.radius.hero,
+              padding: 16,
+              gap: 12,
+              marginBottom: 20,
+            }}
+          >
             <Text
-              variant="display"
+              variant="title"
               color={colors.white}
               accessibilityRole="header"
-              style={
-                wide
-                  ? typography.hero.desktop
-                  : tablet
-                    ? typography.hero.tablet
-                    : typography.hero.mobile
-              }
             >
-              Bora competir?
+              {ongoing ? "A disputa continua." : "Próxima disputa?"}
             </Text>
-            <Text
-              color={colors.inverseMuted}
-              style={{
-                maxWidth: 400,
-                fontSize: wide ? 16 : 14,
-                lineHeight: 26,
-              }}
-            >
-              Crie campeonatos, desafie seus amigos e descubra quem é o melhor.
-            </Text>
-            <View
-              style={{
-                flexDirection: wide ? "row" : "column",
-                gap: 10,
-                alignItems: wide ? "center" : "flex-start",
-                marginTop: 6,
-              }}
-            >
+            <View style={{ flexDirection: "row", gap: 8 }}>
               <Button
                 label="Criar campeonato"
-                size="large"
-                style={compact ? { alignSelf: "stretch" } : undefined}
-                icon="add"
                 onPress={() => router.push("/tournament/create")}
+                style={{ flex: 1, paddingHorizontal: 8 }}
               />
               <Button
                 label="Entrar com código"
                 variant="inverse"
-                icon="enter-outline"
-                style={compact ? { alignSelf: "stretch" } : undefined}
                 onPress={() => router.push("/invite")}
+                style={{ flex: 1, paddingHorizontal: 8 }}
               />
             </View>
           </View>
-          {wide && (
-            <View style={{ width: 380, alignItems: "center" }}>
-              <BracketArtwork />
-            </View>
-          )}
-        </View>
+        )}
       </Motion>
-      <View
-        style={{
-          flexDirection: "row",
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-          paddingVertical: 24,
-          marginBottom: 32,
-        }}
-      >
-        {[
-          {
-            n: total,
-            label: "Campeonatos",
-            icon: "trophy-outline" as const,
-          },
-          { n: ongoing, label: "Em andamento", icon: "flash-outline" as const },
-          {
-            n: finished,
-            label: "Concluídos",
-            icon: "checkmark-circle-outline" as const,
-          },
-        ].map((stat, i) => (
-          <View
-            key={stat.label}
-            style={{
-              flex: 1,
-              flexDirection: wide ? "row" : "column",
-              alignItems: wide ? "center" : "flex-start",
-              gap: wide ? 14 : 6,
-              paddingLeft: i ? (wide ? 32 : 16) : 0,
-              borderLeftWidth: i ? 1 : 0,
-              borderLeftColor: colors.border,
-            }}
-          >
-            {wide && <Icon name={stat.icon} size={24} color={colors.muted} />}
-            <Text variant="title" style={{ fontSize: 34, lineHeight: 38 }}>
-              {String(stat.n).padStart(2, "0")}
-            </Text>
-            <Text variant="caption" color={colors.muted}>
-              {stat.label}
-            </Text>
-          </View>
-        ))}
-      </View>
+      {firstAccess && (
+        <HomeCounters
+          total={total}
+          ongoing={ongoing}
+          finished={finished}
+          wide={wide}
+        />
+      )}
       <View style={{ flexDirection: wide ? "row" : "column", gap: 28 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <SectionTitle
-            title="Meus campeonatos"
-            action={total ? "Ver todos" : undefined}
-            onAction={() => router.navigate("/tournaments")}
-          />
           <View
             style={{
               flexDirection: "row",
+              alignItems: "center",
               gap: 8,
-              flexWrap: "wrap",
-              marginBottom: 20,
+              marginBottom: 16,
             }}
           >
-            {[
-              { id: "all", label: "Todas as origens" },
-              { id: "local", label: "Neste dispositivo" },
-              { id: "cloud", label: "Na nuvem" },
-            ].map((s) => (
+            <Text
+              variant="title"
+              style={{ flex: 1, fontSize: 28, lineHeight: 32 }}
+            >
+              Meus campeonatos
+            </Text>
+            {total > 0 && (
               <Button
-                key={s.id}
-                label={s.label}
-                variant={source === s.id ? "secondary" : "outline"}
-                accessibilityState={{ selected: source === s.id }}
-                onPress={() => setSource(s.id)}
+                label="Ver todos"
+                variant="ghost"
+                style={{ paddingHorizontal: 8 }}
+                onPress={() => router.navigate("/tournaments")}
               />
-            ))}
+            )}
           </View>
-          {source !== "local" ? <CloudListNotice /> : null}
+          <View style={{ marginBottom: 16 }}>
+            <TournamentOriginFilter value={source} onChange={setSource} />
+          </View>
+          {source !== "local" ? <CloudListNotice compact /> : null}
           {(source !== "cloud" ? tournaments.length : 0) +
             (source !== "local" ? remote.items.length : 0) >
           0 ? (
             <TournamentGrid
-              tournaments={
-                source === "cloud"
-                  ? []
-                  : tournaments.slice(
-                      0,
-                      source === "all" && remote.items.length ? 2 : 3,
-                    )
-              }
-              summaries={
-                source === "local"
-                  ? []
-                  : remote.items.slice(
-                      0,
-                      source === "all" && tournaments.length ? 1 : 3,
-                    )
-              }
+              compact
+              prioritizeActive
+              limit={3}
+              tournaments={source === "cloud" ? [] : tournaments}
+              summaries={source === "local" ? [] : remote.items}
             />
           ) : (
             <TournamentListFeedback
@@ -356,7 +404,7 @@ export function HomeScreen() {
             />
           )}
         </View>
-        {!total && (
+        {firstAccess && (
           <View style={{ width: wide ? 320 : undefined, gap: 20 }}>
             <Text variant="title" style={{ marginBottom: -2 }}>
               Da ideia ao pódio
@@ -410,6 +458,14 @@ export function HomeScreen() {
           </View>
         )}
       </View>
+      {!firstAccess && total > 0 && (
+        <HomeCounters
+          total={total}
+          ongoing={ongoing}
+          finished={finished}
+          wide={wide}
+        />
+      )}
       <View
         style={{
           marginTop: 36,

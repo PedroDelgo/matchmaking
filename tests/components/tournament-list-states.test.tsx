@@ -6,6 +6,7 @@ import { useRemoteTournaments } from "../../src/features/tournaments/remote/Remo
 import { useAuth } from "../../src/features/auth/AuthProvider";
 import { useAppStore, emptyDraft } from "../../src/store/useAppStore";
 import { tournamentFixture } from "../fixtures/tournaments";
+import { router } from "expo-router";
 
 jest.mock("../../src/features/tournaments/remote/RemoteProvider", () => ({
   useRemoteTournaments: jest.fn(),
@@ -86,4 +87,37 @@ test("success confirms empty; a search with no matches offers a filter reset", a
   await fireEvent.press(ui.getByRole("button", { name: "Limpar filtros" }));
   expect(ui.getByLabelText("Buscar campeonato").props.value).toBe("");
   expect(ui.getByText("Seu primeiro campeonato começa aqui.")).toBeTruthy();
+});
+
+test("Home prioritizes an active cloud cup before local drafts without changing stored order", async () => {
+  const local = [tournamentFixture("draft"), tournamentFixture("completed")];
+  useAppStore.setState({ tournaments: local });
+  remote = {
+    ...remote,
+    items: [
+      {
+        tournamentId: "cloud-active",
+        name: "Copa da conta",
+        modality: "Futebol",
+        capacity: 4,
+        status: "active",
+        revision: 1,
+        participantCount: 4,
+        completedMatches: 0,
+        totalMatches: 3,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-02T00:00:00Z",
+      },
+    ],
+  };
+  const ui = await render(<HomeScreen />);
+  expect(ui.queryByText("Bora competir?")).toBeNull();
+  const cards = ui.getAllByRole("button", { name: /^Abrir / });
+  expect(cards[0].props.accessibilityLabel).toBe("Abrir Copa da conta");
+  await fireEvent.press(cards[0]);
+  expect(router.push).toHaveBeenLastCalledWith(
+    "/tournament/cloud-active?source=cloud",
+  );
+  expect(useAppStore.getState().tournaments).toBe(local);
+  expect(local.map((cup) => cup.status)).toEqual(["draft", "completed"]);
 });

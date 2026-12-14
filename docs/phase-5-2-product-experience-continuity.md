@@ -58,3 +58,15 @@ Busca e contagem continuam restritas aos itens carregados; o aviso de paginaçã
 Validação nova: TypeScript, **14/14 Jest** (estados e fluxos de Home/Perfil) e **3/3 cenários Chromium 390** aprovados. O navegador percorre consulta retida → falha → retry → vazio confirmado nas duas listas; outra prova conserva um card remoto após erro e isola o filtro local. Capturas `03`–`08` em `screenshots/390/`; erro e card preservado foram inspecionados. Serviços simulados, sem escrita externa. A primeira checagem TypeScript encontrou `updatedAt` inexistente na fixture local; a fixture passou a usar `createdAt`, sem mudar o domínio.
 
 Próximo incremento: aproximar cards/ações na Home com atividade e compactar a lista operacional, mantendo foco, nomes, origem e destinos.
+
+## Incremento 3 — retomada e densidade mobile
+
+Implementado UX02. A primeira Home confirmada sem campeonatos mantém o hero original. Quando há atividade ou consulta remota pendente, a abertura operacional é compacta; criação/código continuam acessíveis e os contadores passam para depois dos cards. Na Home, a lista combinada prioriza em andamento, preparação e concluídos, usando recência apenas dentro de cada estado. Ordenação ocorre numa cópia para apresentação e não modifica store ou respostas remotas. Mostra até três itens carregados, com Ver todos preservado.
+
+Os filtros de origem agora usam uma linha: Todos / Dispositivo / Conta, com nomes acessíveis completos preservados e alvos de pelo menos 44 px. Status usa rótulos visuais menores, mantendo os nomes acessíveis e a seleção. Cards compactos reutilizam a mesma identidade, progresso, nomes, status, origem, ação e destino; a variante padrão permanece disponível. Na listagem foram removidos slogan/eyebrow redundantes, sem mudar busca ou paginação.
+
+A inspeção inicial mostrou espaço excessivo em Ver todos e no aviso remoto da Home; ambos foram compactados antes de fechar o incremento. Atualização manual da nuvem continua disponível. Capturas finais deste recorte: `09-home-with-activity.png`, `10-history-compact.png`, `11-filter-no-matches.png`, `12-home-account-resume.png`, em 390 px, revisadas visualmente. Os testes exigem primeiro card da Home antes de y=500 e da lista antes de y=600 nessa largura, com card abaixo de 320 px de altura. As medições estão no anexo `operational-card-position` do relatório.
+
+Validação nova: TypeScript e ESLint aprovados; **15/15 Jest** incluindo prioridade de conta sobre rascunho local sem mutação; **2/2 Chromium 390** aprovados depois do refinamento visual. Enter abre a disputa correta, filtros são limpos e a rota remota mantém `source=cloud`. Exportação aprovada; guarda da intro preservada. As outras quatro larguras serão validadas no gate final, não estão homologadas por este incremento isolado.
+
+Próximo incremento: deixar claros o perfil da conta, o perfil do dispositivo e os limites de envio/participação.

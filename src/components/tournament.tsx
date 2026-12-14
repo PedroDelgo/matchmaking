@@ -33,9 +33,11 @@ export const statusLabel = {
 export function TournamentCard({
   tournament,
   summary,
+  compact = false,
 }: {
   tournament?: Tournament;
   summary?: TournamentSummary;
+  compact?: boolean;
 }) {
   const t = (tournament ?? summary)!;
   const done = tournament
@@ -64,6 +66,7 @@ export function TournamentCard({
       }
       style={[
         s.card,
+        compact && { padding: tokens.spacing.md },
         {
           borderTopWidth: tokens.border.emphasis,
           borderTopColor:
@@ -78,6 +81,12 @@ export function TournamentCard({
       <View
         style={[
           s.cardTop,
+          compact && {
+            marginHorizontal: -tokens.spacing.md,
+            marginTop: -tokens.spacing.md,
+            paddingHorizontal: tokens.spacing.md,
+            paddingVertical: 10,
+          },
           {
             backgroundColor:
               t.status === "active"
@@ -91,12 +100,13 @@ export function TournamentCard({
         <View
           style={[
             s.sport,
+            compact && { width: 32, height: 32, borderRadius: 8 },
             t.status === "active" && { backgroundColor: colors.inverseSurface },
           ]}
         >
           <Icon
             name={modalityIcon(t.modality)}
-            size={24}
+            size={compact ? 20 : 24}
             color={t.status === "active" ? colors.primary : colors.ink}
           />
         </View>
@@ -107,7 +117,7 @@ export function TournamentCard({
       </View>
       <Text
         variant="title"
-        style={{ marginTop: tokens.spacing.section }}
+        style={{ marginTop: compact ? 12 : tokens.spacing.section }}
         numberOfLines={2}
       >
         {t.name}
@@ -119,13 +129,17 @@ export function TournamentCard({
       >
         {t.modality} · Mata-mata
       </Text>
-      <Text variant="caption" color={colors.muted} style={{ marginTop: 8 }}>
+      <Text
+        variant="caption"
+        color={colors.muted}
+        style={{ marginTop: compact ? 4 : 8 }}
+      >
         {summary ? "Na nuvem" : "Neste dispositivo"}
         {summary
           ? ` · atualizado em ${new Date(summary.updatedAt).toLocaleDateString("pt-BR")}`
           : ""}
       </Text>
-      <View style={[s.row, { marginTop: 22, marginBottom: 10 }]}>
+      <View style={[s.row, { marginTop: compact ? 12 : 22, marginBottom: 10 }]}>
         <View style={[s.row, { flexShrink: 1 }]}>
           <Icon name="people-outline" size={15} />
           <Text variant="caption">
@@ -149,7 +163,9 @@ export function TournamentCard({
           t.status === "draft" ? count / t.capacity : done / (t.capacity - 1)
         }
       />
-      <View style={s.cardBottom}>
+      <View
+        style={[s.cardBottom, compact && { marginTop: 12, paddingTop: 10 }]}
+      >
         <View style={{ flex: 1, gap: tokens.spacing.xs }}>
           <Text variant="caption" numberOfLines={1}>
             {champion

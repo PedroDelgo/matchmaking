@@ -3,16 +3,25 @@ import { View } from "react-native";
 import { Button, Notice, Text } from "./ui";
 import { useRemoteTournaments } from "../features/tournaments/remote/RemoteProvider";
 import { router } from "expo-router";
-export function CloudListNotice() {
+export function CloudListNotice({ compact = false }: { compact?: boolean }) {
   const remote = useRemoteTournaments();
   if (!remote.client) return null;
   const loading = ["loading", "refreshing"].includes(remote.status);
   const failed = !loading && remote.status !== "success";
+  const inline = compact && remote.status === "success" && !remote.nextCursor;
   return (
-    <View style={{ gap: 12, marginBottom: 20 }}>
+    <View
+      style={{
+        gap: 12,
+        marginBottom: 20,
+        flexDirection: inline ? "row" : "column",
+        alignItems: inline ? "center" : undefined,
+      }}
+    >
       {remote.items.length > 0 || remote.status === "success" ? (
-        <Text variant="caption">
-          {remote.items.length} campeonatos da conta carregados
+        <Text variant="caption" style={inline ? { flex: 1 } : undefined}>
+          {remote.items.length} campeonato{remote.items.length === 1 ? "" : "s"}{" "}
+          da conta carregado{remote.items.length === 1 ? "" : "s"}
           {remote.nextCursor ? " · há mais resultados" : ""}.
         </Text>
       ) : null}

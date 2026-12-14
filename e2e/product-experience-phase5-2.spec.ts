@@ -190,3 +190,89 @@ test("5.2: erro de atualização conserva cards e não contamina o filtro local"
   await capture(page, "08-local-list-isolated");
   expect(service.blocked).toEqual([]);
 });
+
+test("5.2: Home com atividade aproxima a disputa e histórico mantém filtros", async ({
+  page,
+}, info) => {
+  await seedProduct(page, [
+    tournamentFixture("draft"),
+    tournamentFixture("active"),
+    tournamentFixture("completed"),
+  ]);
+  await page.goto("/");
+  await expect(page.getByText("Bora competir?", { exact: true })).toHaveCount(
+    0,
+  );
+  const active = page.getByRole("button", {
+    name: "Abrir Liga dos amigos",
+    exact: true,
+  });
+  await expect(active).toBeVisible();
+  const firstHome = await active.boundingBox();
+  if (page.viewportSize()!.width === 390) {
+    expect(firstHome!.y).toBeLessThan(500);
+    expect(firstHome!.height).toBeLessThan(320);
+  }
+  await capture(page, "09-home-with-activity");
+  await active.focus();
+  await active.press("Enter");
+  await expect(page).toHaveURL(/\/tournament\/active\/bracket$/);
+  await page.getByRole("tab", { name: "Torneios", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Meus campeonatos", exact: true }),
+  ).toBeVisible();
+  const firstList = await page
+    .getByRole("button", { name: "Abrir Copa de sábado", exact: true })
+    .boundingBox();
+  if (page.viewportSize()!.width === 390)
+    expect(firstList!.y).toBeLessThan(600);
+  await capture(page, "10-history-compact");
+  await page.getByRole("button", { name: "Concluídos", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Abrir Desafio da praça", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Abrir Liga dos amigos", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByLabel("Buscar campeonato", { exact: true })
+    .fill("inexistente");
+  await expect(
+    page.getByRole("button", { name: "Limpar filtros", exact: true }),
+  ).toBeVisible();
+  await capture(page, "11-filter-no-matches");
+  await page
+    .getByRole("button", { name: "Limpar filtros", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Abrir Liga dos amigos", exact: true }),
+  ).toBeVisible();
+  await info.attach("operational-card-position", {
+    body: JSON.stringify({ firstHome, firstList }),
+    contentType: "application/json",
+  });
+});
+
+test("5.2: retomada da conta preserva source cloud e precede rascunho local", async ({
+  page,
+}) => {
+  await seedProduct(page, [tournamentFixture("draft")]);
+  const cloudId = "22222222-2222-4222-8222-222222222222";
+  const service = await controlledAccount(page, {
+    signedIn: true,
+    cups: { [cloudId]: tournamentFixture("active", "cloud-active") },
+  });
+  await page.goto("/");
+  const cards = page.getByRole("button", { name: /^Abrir (Liga|Copa)/ });
+  await expect(cards.first()).toHaveAttribute(
+    "aria-label",
+    "Abrir Liga dos amigos",
+  );
+  await capture(page, "12-home-account-resume");
+  await cards.first().click();
+  await expect(page).toHaveURL(
+    new RegExp(`/tournament/${cloudId}/bracket\\?source=cloud$`),
+  );
+  expect(service.writes).toEqual([]);
+  expect(service.blocked).toEqual([]);
+});

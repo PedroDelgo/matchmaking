@@ -40,7 +40,7 @@ async function capture(page: Page, name: string) {
     ),
   ).toBe(true);
   await page.screenshot({
-    path: `.artifacts/phase4-motion/screenshots/champion/${page.viewportSize()!.width}/${name}.png`,
+    path: `.artifacts/cinematic-intro/regression/champion/${page.viewportSize()!.width}/${name}.png`,
   });
 }
 
@@ -59,7 +59,7 @@ test("campeão: intro libera a celebração, estatísticas reais e revisita est�
     () =>
       document
         .querySelector('[data-testid="brand-intro"]')
-        ?.getAttribute("aria-valuetext") === "impact",
+        ?.getAttribute("aria-valuetext") === "playing",
     undefined,
     { polling: "raf" },
   );

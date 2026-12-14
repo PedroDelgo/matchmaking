@@ -47,4 +47,43 @@ O preview passou a servir `.mp4` como `video/mp4`, com Range/HEAD e cache imutá
 
 Validação deste incremento: TypeScript e ESLint aprovados; **26 testes em quatro suítes** (intro, lifecycle, campeão e histórico de apresentações) aprovados. Exportação aprovada. A primeira revisão real encontrou `Image.resolveAssetSource` indisponível em react-native-web; corrigido para `Asset.fromModule` do Expo já instalado, com nova exportação e reprodução real aprovadas. Essa revisão evita atribuir validade visual apenas ao TypeScript.
 
-Em andamento: matriz Chromium nas cinco larguras, sessão autenticada controlada, convites, falhas e regressões de sorteio/campeão; gravações finais e inspeção visual. O teste de fontes lentas inicialmente bloqueou sua própria screenshot, pois Playwright aguarda fontes antes de capturar; a captura redundante foi retirada desse cenário, mantendo todas as verificações de espera e liberação. Tentativas e arquivos preliminares permanecem na pasta ignorada.
+No fechamento deste incremento, a matriz Chromium e as gravações ainda estavam em andamento. O teste de fontes lentas inicialmente bloqueou sua própria screenshot, pois Playwright aguarda fontes antes de capturar; a captura redundante foi retirada desse cenário, mantendo todas as verificações de espera e liberação. Tentativas e arquivos preliminares permanecem na pasta ignorada.
+
+## Incremento 2 — regressão e evidência real
+
+Atualizado `e2e/brand-intro.spec.ts`: preservadas as garantias anteriores de sessão, convite, rota, reduced motion e storage bloqueado. Acrescentados término real/240 frames reportados, quadro terminal, transição medida, interação bloqueada/liberada, recarga durante reprodução, autoplay rejeitado, erro de mídia, pausa, blur, espera por fontes, sorteio e preparação simultânea de perfil autenticado. Em `champion-motion.spec.ts`, somente a espera pela antiga fase visual foi trocada por `playing` e as capturas foram direcionadas à pasta desta entrega; as demais asserções foram mantidas.
+
+O monitor inicial tratava todo evento `playing` como um replay. Chromium pode emitir esse evento novamente depois de buffering; a verificação passou a exigir relógio monotônico, um único `ended` em 4 s e ausência de novo download ao navegar. A primeira tentativa falhou nessa asserção do roteiro; não houve remoção de uma garantia de replay. Dois runners preliminares foram interrompidos durante a screenshot que aguardava fontes bloqueadas. A execução corrigida abaixo terminou normalmente.
+
+| Verificação nova desta sessão | Resultado |
+| --- | --- |
+| TypeScript / ESLint | Aprovados |
+| Jest completo | **277/277 testes, 41/41 suítes**, sem skips ou remoção de cenários anteriores |
+| Chromium, prioridade 390 × 844 | **14/14**, zero falhas/skips/flaky; `playwright-mobile-final.json` |
+| Chromium, 320/375/768/1440 | **56/56**, zero falhas/skips/flaky; `playwright-responsive.json` |
+| Nova captura com primeira navegação concluída, cinco larguras | **5/5**, zero falhas/skips/flaky; `playwright-recordings-final.json` |
+| Exportação web / bytes do MP4 | Aprovadas; hash idêntico ao asset original |
+| HTTP do vídeo | MIME `video/mp4`, Range inicial/sufixo, 416 inválido, HEAD e cache imutável aprovados; HTML permanece `no-store` |
+
+A matriz é **14 cenários × cinco larguras = 70 execuções**, distribuída entre dois relatórios. A revisão final de cinco execuções é adicional, não outra matriz de 70. O cenário autenticado usa sessão sintética e respostas HTTP controladas; o convite também tem preview controlado. Nenhuma dessas provas certifica Auth/PostgreSQL/Realtime reais. Nenhum runner integrado que cria contas/dados foi executado.
+
+Na revisão final, todos os vídeos terminaram em **4,000 s**, com 240 frames reportados e uma única requisição do MP4 por contexto. A navegação para Perfil não requisitou o vídeo novamente. Duração observada de `transitioning` até remoção: **504,7–514,5 ms**; mobile 390 **507,4 ms**, desktop **506,7 ms**. O CSS configura 500 ms; a diferença inclui agendamento/observação do DOM. Não houve uso do timeout de 620 ms nesses casos normais.
+
+As primeiras gravações encerravam logo depois da mudança da URL, antes de o chunk de Perfil ficar visível. O roteiro final aguarda o título visível e captura a primeira interação completa. As cópias anteriores foram preservadas em `review-initial/`; os caminhos canônicos abaixo apontam para a revisão final.
+
+### Revisão visual
+
+Inspecionadas as duas gravações completas com Video Understanding, com amostragem adicional de **12 FPS na passagem para a interface**, além das capturas. Em mobile, a composição original permanece inteira; as áreas excedentes acompanham preto/branco. Em desktop, o vídeo vertical fica centralizado, sem esticar ou cortar tipografia, com laterais de superfície preta que se tornam brancas na revelação final. A origem vertical continua perceptível no enquadramento; uma versão horizontal oficial seria a melhoria adequada, sem inventar outra animação.
+
+O quadro branco é parte do vídeo oficial, não um flash de bootstrap. A superfície terminal permanece visível e a interface aparece progressivamente, sem intervalo preto entre ambas ou corte instantâneo. A logo do vídeo se dissolve no mesmo crossfade; não há segunda logo animada para simular shared element. Header, conteúdo e navegação são revelados juntos. O caminho para Perfil e a seleção da navegação foram conferidos até o conteúdo final aparecer. Essa é revisão técnica/visual desta sessão, não aprovação estética do usuário ou homologação física.
+
+Evidências locais ignoradas, em `.artifacts/cinematic-intro/`:
+
+- [Gravação mobile 390 × 844](../.artifacts/cinematic-intro/mobile-transition-390.webm), **7,32 s**.
+- [Gravação desktop 1440 × 1000](../.artifacts/cinematic-intro/desktop-transition-1440.webm), **7,16 s**.
+- `screenshots/{320,375,390,768,1440}/01-before-javascript-black.png`, `02-video-words.png`, `03-terminal-frame.png`, `04-crossfade.png`, `05-application.png`, `06-first-interaction.png`.
+- `regression/champion/{largura}/`: celebração, estatísticas e caminho do campeão.
+- `source/inspection.json`, `export-verification.json`, `jest-final.json`, os três relatórios Playwright e `validation-summary.json`.
+- `mobile-final/`, `responsive/`, `recordings-final/`: vídeos por cenário; falhas/roteiros preliminares em `mobile-initial/`, `mobile-targeted/` e `review-initial/`.
+
+As gravações Playwright são de 25 FPS; não medir os FPS de runtime pela frequência da amostragem do Video Understanding nem pelos 60 FPS do asset. Não houve medição em dispositivo físico. O manifesto `validation-summary.json` inclui fases, eventos de mídia e medições do navegador. Gravações, logs, configuração pública de reprodução e scripts operacionais ficam fora do Git.

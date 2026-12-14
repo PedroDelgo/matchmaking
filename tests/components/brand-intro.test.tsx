@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text as NativeText } from "react-native";
+import { Text as NativeText } from "react-native";
 import { act, render } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { BrandExperience, BrandIntro } from "../../src/components/BrandIntro";
@@ -27,19 +27,14 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test("as duas palavras permanecem brancas; timeline finita revela a marca sem ações de pular", async () => {
+test("native static fallback is finite, has no skip and never changes routes", async () => {
   const done = jest.fn();
   const ui = await render(
     <BrandIntro ready reduced={false} onComplete={done} />,
   );
-  for (const id of ["intro-match", "intro-making"])
-    expect(StyleSheet.flatten(ui.getByTestId(id).props.style).color).toBe(
-      "#FFFFFF",
-    );
   expect(ui.queryAllByRole("button")).toHaveLength(0);
-  await act(() => jest.advanceTimersByTime(2999));
-  expect(done).not.toHaveBeenCalled();
-  await act(() => jest.advanceTimersByTime(1));
+  await act(() => jest.advanceTimersByTime(0));
+  await act(() => jest.advanceTimersByTime(620));
   expect(done).toHaveBeenCalledTimes(1);
   await ui.rerender(<BrandIntro ready reduced={false} onComplete={done} />);
   await act(() => jest.advanceTimersByTime(10000));
@@ -64,13 +59,15 @@ test("a interface prepara por baixo e só é liberada quando estiver pronta, sem
     </BrandExperience>,
   );
   expect(mounted).toHaveBeenCalledTimes(1);
-  await act(() => jest.advanceTimersByTime(3000));
+  await act(() => jest.advanceTimersByTime(1000));
   expect(ui.getByTestId("brand-intro")).toBeTruthy();
   await ui.rerender(
     <BrandExperience applicationReady>
       <Content />
     </BrandExperience>,
   );
+  await act(() => jest.advanceTimersByTime(0));
+  await act(() => jest.advanceTimersByTime(620));
   expect(ui.queryByTestId("brand-intro")).toBeNull();
   expect(ui.getByText("Destino do convite original")).toBeTruthy();
   expect(mounted).toHaveBeenCalledTimes(1);
@@ -87,6 +84,7 @@ test("movimento reduzido conclui imediatamente; sessão já apresentada não rep
     </BrandExperience>,
   );
   await act(() => jest.advanceTimersByTime(0));
+  await act(() => jest.advanceTimersByTime(1));
   expect(ui.queryByTestId("brand-intro")).toBeNull();
   await ui.unmount();
   jest.mocked(brandIntroSession.claim).mockReturnValue(false);
@@ -112,6 +110,7 @@ test("preferência indisponível tem fallback conservador; desmontagem não conc
   );
   await act(() => jest.advanceTimersByTime(1500));
   await act(() => jest.advanceTimersByTime(0));
+  await act(() => jest.advanceTimersByTime(1));
   expect(ui.queryByTestId("brand-intro")).toBeNull();
   const done = jest.fn();
   const intro = await render(

@@ -31,6 +31,14 @@ export const motion = {
     logo: 1000,
     exit: 400,
   },
+  cinematic: {
+    transition: 500,
+    startupTimeout: 4000,
+    playbackTimeout: 9000,
+    applicationTimeout: 2500,
+    transitionGrace: 120,
+    finalSurfaceAt: 2.8,
+  },
   feedback: { winner: 460, progression: 520, score: 240 },
   champion: {
     preparing: 600,

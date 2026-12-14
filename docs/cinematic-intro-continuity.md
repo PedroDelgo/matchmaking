@@ -87,3 +87,50 @@ Evidências locais ignoradas, em `.artifacts/cinematic-intro/`:
 - `mobile-final/`, `responsive/`, `recordings-final/`: vídeos por cenário; falhas/roteiros preliminares em `mobile-initial/`, `mobile-targeted/` e `review-initial/`.
 
 As gravações Playwright são de 25 FPS; não medir os FPS de runtime pela frequência da amostragem do Video Understanding nem pelos 60 FPS do asset. Não houve medição em dispositivo físico. O manifesto `validation-summary.json` inclui fases, eventos de mídia e medições do navegador. Gravações, logs, configuração pública de reprodução e scripts operacionais ficam fora do Git.
+
+## Fechamento e reprodução
+
+A exportação final foi refeita com as mesmas URLs públicas locais de entrada: Auth `http://127.0.0.1:54321` e API `http://127.0.0.1:8090`. Nenhum arquivo de ambiente foi alterado. O MP4 exportado, MIME, Range, HEAD e cache foram reconferidos depois dessa exportação. A inspeção dos 22 bundles não encontrou marcadores de chave `sb_secret_` ou chave privada PEM; isso é uma verificação limitada desses padrões, não uma certificação geral de segredos.
+
+| Responsabilidade | Arquivos versionados |
+| --- | --- |
+| Asset original otimizado | `assets/video/matchmaking-mobile-v2.mp4` |
+| Composição e sessão existente | `src/components/BrandIntro.tsx` |
+| Vídeo web / fallback nativo | `src/components/CinematicIntro.web.tsx`, `src/components/CinematicIntro.tsx` |
+| Lifecycle / limites | `src/features/brand/useCinematicPlayback.ts`, `src/theme/motion.ts` |
+| Entrega HTTP local | `scripts/preview.cjs` |
+| Testes | Dois arquivos Jest de intro/lifecycle, `e2e/brand-intro.spec.ts`, `e2e/champion-motion.spec.ts` |
+| Continuidade | Este documento e `README.md` |
+
+Commits locais desta entrega:
+
+- `05f4f72` — `chore(brand): add verified cinematic intro asset`.
+- `900d9de` — `feat(brand): integrate cinematic playback and app crossfade`.
+- `22d24ef` — `test(brand): verify video lifecycle and responsive app reveal`.
+- Fechamento documental: `docs: close cinematic intro integration and visual review`.
+
+Comparação final com `5118c1c`: sem alterações no layout raiz/providers, sessão/Auth, domínio/motor, store, sincronização/checkpoints, backend, migrations, navegação, MatchReveal, ChampionReveal, logo, fontes, dependências, lockfile, HTML preto ou Metro/Worklets. Nenhum acesso de escrita ao banco ou serviço remoto; não foi feita uma nova comparação de hashes do banco. Branch `feat/cinematic-video-intro`; `main` preservada. Sem push, merge, deploy, build Android ou implementação da Fase 5.2. A conferência do worktree após o commit documental consta no relatório final da sessão.
+
+Para abrir a exportação existente em um terminal livre:
+
+```powershell
+npm.cmd run preview
+```
+
+Endereço padrão: **http://127.0.0.1:8081**. Reiniciar um preview antigo é necessário para carregar as mudanças de MIME/Range do script. Nesta sessão, o preview antigo em 8081 foi preservado; a revisão usou o script atualizado em **http://127.0.0.1:8082**, com wrapper operacional ignorado em `.artifacts/cinematic-intro/preview.cjs`. Esse preview de revisão permanece disponível ao final. Uma **nova aba/sessão** permite rever a intro; recarregar a mesma aba conserva a política de não repetir. Reduced motion ativo apresenta o destino diretamente.
+
+Para reconstruir e validar usando a configuração pública local já preparada pelo projeto:
+
+```powershell
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd test -- --silent
+npm.cmd run build:web
+$env:PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = "$env:LOCALAPPDATA\ms-playwright\chromium-1254\chrome-win64\chrome.exe"
+$env:PLAYWRIGHT_JSON_OUTPUT_FILE = Join-Path (Get-Location) '.artifacts/cinematic-intro/playwright-reproduction.json'
+node node_modules/@playwright/test/cli.js test e2e/brand-intro.spec.ts e2e/champion-motion.spec.ts --reporter=list,json
+```
+
+A reprodução padrão usa o preview atualizado em 8081. Para reutilizar o preview de revisão em 8082, acrescentar `--config .artifacts/cinematic-intro/playwright.config.ts`. O teste de sessão autenticada controlada pressupõe o Auth público local em 54321; ele intercepta as respostas e bloqueia os demais serviços, sem autenticar uma conta real. Não usar runners integrados para simplesmente abrir o aplicativo.
+
+Limites: Chromium web local homologado neste recorte; Safari/Firefox, autoplay/playsInline no iOS real e execução Android/iOS não foram homologados. Nativo utiliza a marca estática, não o vídeo. Autorização/Realtime reais não foram revalidados; suas implementações foram preservadas. Uma versão horizontal oficial continua sendo evolução futura de enquadramento, sem carregar duas fontes ao mesmo tempo. A entrega está pronta para revisão visual do usuário pelos vídeos e pelo preview; aprovação humana da estética permanece com o usuário.

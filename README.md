@@ -12,6 +12,8 @@ A [Fase 3 — Floating Bottom Navigation](docs/phase-3-floating-navigation.md) e
 
 A [Fase 4 — Motion System e Identidade Animada](docs/phase-4-motion-continuity.md) está concluída no escopo web local na branch `feat/motion-system-phase4`, com a Fase 3 preservada. Incrementos **4.0–4.6** entregam intro de 3 segundos com ambas as palavras brancas, abertura de 3,8–4,4 segundos, feedback de vencedor de aproximadamente 1 segundo e celebração de 4,8 segundos com estatísticas/caminho reais. Sem botões de pular, com reduced motion e proteção contra replay. Gate novo: **145/145 casos locais**, **80/80 integrados**, **267 Jest**, PostgreSQL **54**, Auth **15** e backend **6** aprovados; revisão gráfica posterior aprovada em **15/15** casos. Dados/permissões das 17 tabelas preservados, quatro vídeos verticais revisados e 185 capturas consolidadas. Tentativas, medições, commits e limites estão na continuidade. Próximo passo: revisão humana da branch e dos vídeos; sem push, merge ou deploy.
 
+A [integração Cinematic Video Intro](docs/cinematic-intro-continuity.md) substitui apenas a abertura visual da Fase 4 pelo MP4 oficial de **4 s, 1080 × 1920, 60 FPS, 708 KB, sem áudio**. Na web, o vídeo termina por evento real e revela a interface com crossfade de **500 ms**; sessão por aba, rotas, reduced motion e apresentações competitivas são preservados. Nativo conserva fallback estático, sem biblioteca de vídeo nova. Evidências, verificações e limites estão na continuidade; a Fase 5.2 permanece fora desta entrega.
+
 ## Tecnologias
 
 - Expo SDK 58, React Native 0.88.1, React 19.3 e React Native Web.

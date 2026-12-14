@@ -34,3 +34,17 @@ Aplicada a habilidade Refero Design. Consulta ao catálogo nesta sessão retorno
 ## Incremento 0 — recuperação concluída
 
 Branch criada sem merge, reset ou stash. Intro íntegra por hash dos arquivos protegidos; testes da entrega anterior permanecem evidência histórica, não uma execução nova da Fase 5.2. Próximo incremento: sala e retorno da importação, seguido de validação específica e atualização deste registro.
+
+## Incremento 1 — participantes e retorno à cópia
+
+Implementados UX01 e UX10. A sala normal começa pelo título/origem e pelos participantes; importação ocupa a área secundária de compartilhamento, substituindo o painel informativo redundante. Em 390 × 844, input e Adicionar aparecem na primeira viewport; o teste exige o fim do botão antes de y=750, acima da navegação flutuante. Inclusão por Enter e persistência local continuam funcionando.
+
+O login preserva `returnTo=import` e o ID local. `authContinuation` admite somente intenções conhecidas; importação requer um torneio ainda existente neste dispositivo e constrói uma rota interna codificada. Não aceita URL arbitrária. Cadastro e recuperação mantêm o contexto na navegação entre formulários. Ao voltar, `showImport=1` dá precedência à intenção de cópia; não abre envio automático. O usuário precisa acionar Salvar, revisar e confirmar novamente. O original, perfil e vínculos locais não são modificados pelo login/importação.
+
+Arquivos: `LobbyScreen.tsx`, `ImportTournament.tsx`, `AuthScreen.tsx`, helper de apresentação `components/authContinuation.ts`, testes Jest e roteiro/fixtures Playwright específicos. Não foram alterados AuthProvider, cliente de autenticação, comandos de importação ou seus contratos. Continuação por e-mail externo/PKCE permanece o comportamento existente; não foi criada persistência nova de intenção entre dispositivos.
+
+Validação nova: TypeScript aprovado; **26/26 Jest em quatro suítes**, incluindo Auth, importação e ambos checkpoints; **2/2 cenários mobile 390** aprovados com serviços simulados e bloqueio de requisições externas. O cenário confirma ausência de POST de importação antes de confirmação e igualdade do original depois da cópia. Capturas em `screenshots/390/01-lobby-primary-action.png` e `02-import-intent-restored.png`, inspecionadas quanto à hierarquia. Exportação aprovada; 14 arquivos da intro protegida iguais à base.
+
+As duas tentativas iniciais do navegador encontraram problemas na fixture: seletor de texto também capturava uma rota anterior mantida oculta pelo router, e o retorno simulado da importação omitia o snapshot exigido pelo cliente. Foram corrigidos o escopo visível e o retorno completo, sem alterar o contrato de produção ou remover asserções. Relatórios `playwright-increment1*.json` preservam as tentativas e a execução corrigida; não somar seus números como uma única matriz.
+
+Próximo incremento: separar estados de carregamento, falha e vazio nas listas, preservando dados já carregados e a paginação existente.

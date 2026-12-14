@@ -34,9 +34,10 @@ import { InviteManager } from "../components/InviteManager";
 import { useParticipantDraft } from "../hooks/useParticipantDraft";
 
 export function LobbyScreen() {
-  const { id, created } = useLocalSearchParams<{
+  const { id, created, showImport } = useLocalSearchParams<{
     id: string;
     created?: string;
+    showImport?: string;
   }>();
   const source = useTournament(),
     auth = useAuth();
@@ -189,19 +190,13 @@ export function LobbyScreen() {
         source={source}
         onRetryConfirmed={participantDraft.clear}
       />
-      {!source.cloud ? (
-        <ImportTournament
-          key={`${t.id}:${source.client?.userId ?? "signed-out"}`}
-          tournament={t}
-        />
-      ) : null}
       <PageHeading
         eyebrow={`${t.modality} / MATA-MATA`}
         title={t.name}
         description={
           source.cloud
-            ? `${t.capacity} vagas · ${source.canManage ? "Você organiza" : source.access?.role === "participant" ? "Você participa" : "Você acompanha"}`
-            : `${t.capacity} vagas · Organizador: ${profile.nickname}`
+            ? `Na nuvem · ${t.capacity} vagas · ${source.canManage ? "Você organiza" : source.access?.role === "participant" ? "Você participa" : "Você acompanha"}`
+            : `Neste dispositivo · ${t.capacity} vagas · Organizador: ${profile.nickname}`
         }
         action={
           <Chip
@@ -218,6 +213,9 @@ export function LobbyScreen() {
           />
         }
       />
+      {!source.cloud && showImport === "1" ? (
+        <ImportTournament key={`${t.id}:return`} tournament={t} />
+      ) : null}
       <TournamentTabs id={id} active="lobby" />
       {created === "1" && t.status === "draft" && (
         <View style={{ marginBottom: 20 }}>
@@ -587,16 +585,9 @@ export function LobbyScreen() {
               canManage={source.canManage}
               status={t.status}
             />
-          ) : (
-            <Panel style={{ gap: 16 }}>
-              <Text variant="heading">Convide a galera</Text>
-              <Chip label="Campeonato local" />
-              <Text color={colors.muted}>
-                Para convidar amigos por link, código ou QR, salve uma cópia na
-                sua conta. O original continua neste dispositivo.
-              </Text>
-            </Panel>
-          )}
+          ) : showImport !== "1" ? (
+            <ImportTournament key={`${t.id}:secondary`} tournament={t} />
+          ) : null}
           {!source.cloud ? (
             <Button
               label="Excluir campeonato"

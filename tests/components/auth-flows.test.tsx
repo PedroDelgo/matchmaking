@@ -80,6 +80,26 @@ test("login é voluntário e navegação preserva campeonatos e perfil locais", 
   expect(auth.signIn).not.toHaveBeenCalled();
 });
 
+test("login returns to the local import intent and carries it through sign-up", async () => {
+  jest
+    .mocked(useLocalSearchParams)
+    .mockReturnValue({ returnTo: "import", localTournamentId: "completed" });
+  const before = useAppStore.getState();
+  const ui = await render(<AuthScreen mode="sign-in" />);
+  await fireEvent.press(ui.getByRole("button", { name: "Criar conta" }));
+  expect(router.push).toHaveBeenLastCalledWith(
+    "/auth/sign-up?returnTo=import&localTournamentId=completed",
+  );
+  await fireEvent.changeText(ui.getByLabelText("E-mail"), "ana@example.test");
+  await fireEvent.changeText(ui.getByLabelText("Senha"), "senha-teste-segura");
+  await fireEvent.press(ui.getByRole("button", { name: "Entrar" }));
+  expect(router.replace).toHaveBeenLastCalledWith(
+    "/tournament/completed/lobby?showImport=1",
+  );
+  expect(useAppStore.getState().tournaments).toBe(before.tournaments);
+  expect(useAppStore.getState().profile).toBe(before.profile);
+});
+
 test("login valida campos, protege senha e usa o método real da fronteira", async () => {
   const ui = await render(<AuthScreen mode="sign-in" />);
   await fireEvent.press(ui.getByRole("button", { name: "Entrar" }));

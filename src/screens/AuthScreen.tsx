@@ -14,6 +14,8 @@ import {
 import { useAuth } from "../features/auth/AuthProvider";
 import { normalizeEmail, validatePassword } from "../features/auth/validation";
 import { colors } from "../theme/tokens";
+import { useAppStore } from "../store/useAppStore";
+import { authContinuation } from "../components/authContinuation";
 
 type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 
@@ -45,7 +47,16 @@ const copy: Record<
 
 export function AuthScreen({ mode }: { mode: AuthMode }) {
   const auth = useAuth();
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const { returnTo, localTournamentId } = useLocalSearchParams<{
+    returnTo?: string;
+    localTournamentId?: string;
+  }>();
+  const tournaments = useAppStore((s) => s.tournaments);
+  const continuation = authContinuation(
+    returnTo,
+    localTournamentId,
+    tournaments.map((t) => t.id),
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -110,14 +121,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     try {
       if (mode === "sign-in") {
         await auth.signIn(normalizedEmail, password);
-        if (mounted.current)
-          router.replace(
-            returnTo === "create"
-              ? "/tournament/create"
-              : returnTo === "invite"
-                ? "/invite"
-                : "/profile",
-          );
+        if (mounted.current) router.replace(continuation.destination);
       } else if (mode === "sign-up") {
         const result = await auth.signUp(normalizedEmail, password);
         if (mounted.current) {
@@ -127,7 +131,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             setSuccess(
               "Confira seu e-mail para confirmar a conta. Depois, volte para entrar.",
             );
-          else router.replace("/profile");
+          else router.replace(continuation.destination);
         }
       } else if (mode === "forgot-password") {
         await auth.requestPasswordReset(normalizedEmail);
@@ -173,8 +177,12 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             <>
               <Notice tone="success" message="Sua conta já está conectada." />
               <Button
-                label="Abrir meu perfil"
-                onPress={() => router.replace("/profile")}
+                label={
+                  continuation.importing
+                    ? "Voltar ao campeonato"
+                    : "Abrir meu perfil"
+                }
+                onPress={() => router.replace(continuation.destination)}
               />
             </>
           ) : recoveryBlocked && !success ? (
@@ -281,13 +289,17 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                   <Button
                     label="Esqueci minha senha"
                     variant="ghost"
-                    onPress={() => router.push("/auth/forgot-password")}
+                    onPress={() =>
+                      router.push(`/auth/forgot-password${continuation.query}`)
+                    }
                     disabled={working}
                   />
                   <Button
                     label="Criar conta"
                     variant="outline"
-                    onPress={() => router.push("/auth/sign-up")}
+                    onPress={() =>
+                      router.push(`/auth/sign-up${continuation.query}`)
+                    }
                     disabled={working}
                   />
                 </>
@@ -295,7 +307,9 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                 <Button
                   label="Voltar para entrar"
                   variant="outline"
-                  onPress={() => router.replace("/auth/sign-in")}
+                  onPress={() =>
+                    router.replace(`/auth/sign-in${continuation.query}`)
+                  }
                   disabled={working}
                 />
               )}
@@ -312,7 +326,11 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             <Button
               label="Continuar sem conta"
               variant="ghost"
-              onPress={() => router.replace("/")}
+              onPress={() =>
+                router.replace(
+                  continuation.importing ? continuation.destination : "/",
+                )
+              }
               disabled={working}
             />
             <Text

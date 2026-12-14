@@ -49,11 +49,11 @@ export function ImportTournament({
   )?.displayName;
   return (
     <Panel style={{ gap: 12, marginBottom: 24 }}>
-      <Text variant="label">Neste dispositivo</Text>
-      <Text variant="heading">Sua disputa, guardada na sua conta</Text>
+      <Text variant="label">Compartilhar pela conta</Text>
+      <Text variant="heading">Salvar uma cópia na nuvem</Text>
       <Text>
-        Vamos criar uma cópia deste campeonato na sua conta. O original
-        continuará salvo neste dispositivo.
+        Para convidar por link, código ou QR, salve uma cópia na sua conta. O
+        original continua neste dispositivo.
       </Text>
       {error ? <Notice tone="error" message={error} /> : null}
       {remoteId ? (
@@ -99,7 +99,10 @@ export function ImportTournament({
         onConfirm={() =>
           client
             ? void confirm()
-            : (setReview(false), router.push("/auth/sign-in"))
+            : (setReview(false),
+              router.push(
+                `/auth/sign-in?returnTo=import&localTournamentId=${encodeURIComponent(t.id)}`,
+              ))
         }
       />
     </Panel>

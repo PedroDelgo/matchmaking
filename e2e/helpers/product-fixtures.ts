@@ -29,6 +29,7 @@ export async function seedProduct(page: Page, tournaments: Tournament[]) {
 export async function controlledAccount(
   page: Page,
   options: {
+    role?: "organizer" | "viewer";
     signedIn?: boolean;
     list?: "loading" | "error" | "success";
     cups?: Record<string, Tournament>;
@@ -88,7 +89,7 @@ export async function controlledAccount(
     revision: 1,
     syncSequence: 1,
     updatedAt: now,
-    access: { role: "organizer" },
+    access: { role: options.role ?? "organizer" },
     tournament: state.cups[id],
   });
   await page.routeWebSocket(/.*/, (socket) => socket.close());

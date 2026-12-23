@@ -212,10 +212,12 @@ export function modalityIcon(
 }
 export function MatchCard({
   match: m,
+  dense = false,
   tournament: t,
   compact = false,
 }: {
   match: Match;
+  dense?: boolean;
   tournament: Tournament;
   compact?: boolean;
 }) {
@@ -262,6 +264,7 @@ export function MatchCard({
       }
       style={[
         s.match,
+        dense && { padding: 10 },
         compact && { width: 240 },
         m.status === "ready" && { borderColor: colors.primary },
       ]}
@@ -270,7 +273,7 @@ export function MatchCard({
         <Motion
           key={`${m.id}-${m.winnerId ?? "pending"}-${m.score1}-${m.score2}`}
         >
-          <View style={{ gap: tokens.spacing.compact }}>
+          <View style={{ gap: dense ? 4 : tokens.spacing.compact }}>
             <View style={[s.row, { flexWrap: "wrap" }]}>
               <Text variant="caption">JOGO {m.positionIndex + 1}</Text>
               <Text
@@ -293,6 +296,7 @@ export function MatchCard({
                   key={i}
                   style={[
                     s.player,
+                    dense && { paddingVertical: 2, paddingHorizontal: 4 },
                     compact && {
                       flexDirection: "column",
                       alignItems: "stretch",
@@ -303,14 +307,24 @@ export function MatchCard({
                         backgroundColor: colors.primarySoft,
                         borderLeftColor: colors.primaryDark,
                       },
-                    !!m.winnerId &&
+                    !dense &&
+                      !!m.winnerId &&
                       m.winnerId !== id && { opacity: motion.opacity.subtle },
                   ]}
                 >
                   {!compact ? (
-                    <Avatar name={p?.displayName ?? "?"} size={30} />
+                    <Avatar
+                      name={p?.displayName ?? "?"}
+                      size={dense ? 24 : 30}
+                    />
                   ) : null}
-                  <Text style={{ flex: compact ? undefined : 1, minWidth: 0 }}>
+                  <Text
+                    style={{
+                      flex: compact ? undefined : 1,
+                      minWidth: 0,
+                      ...(dense ? { fontSize: 14 } : {}),
+                    }}
+                  >
                     {participantLabel(t, id)}
                   </Text>
                   <View
@@ -362,17 +376,48 @@ export function MatchCard({
     </InteractiveCard>
   );
 }
+export function CompetitionHeading({
+  t,
+  cloud,
+}: {
+  t: Tournament;
+  cloud: boolean;
+}) {
+  return (
+    <View style={{ gap: 2 }}>
+      {!cloud && (
+        <Text variant="label" color={colors.primaryDark}>
+          {t.modality} / Mata-mata
+        </Text>
+      )}
+      <Text
+        accessibilityRole="header"
+        variant="title"
+        style={{ fontSize: 28, lineHeight: 32 }}
+      >
+        {t.name}
+      </Text>
+      <Text variant="caption" color={colors.muted}>
+        {cloud ? `Na nuvem · ${t.modality}` : "Neste dispositivo"} ·{" "}
+        {t.participants.length} participantes
+      </Text>
+    </View>
+  );
+}
+
 export function TournamentTabs({
+  dense = false,
   id,
   active,
 }: {
+  dense?: boolean;
   id: string;
   active: "lobby" | "bracket" | "stats";
 }) {
   const compact = useWindowDimensions().width < tokens.breakpoints.compact;
   const { source } = useLocalSearchParams<{ source?: string }>();
   return (
-    <View style={s.tabs}>
+    <View style={[s.tabs, dense && { marginBottom: 10 }]}>
       {(
         [
           { label: "Participantes", route: "lobby", icon: "people-outline" },
@@ -407,14 +452,17 @@ export function TournamentTabs({
               paddingVertical: 8,
               paddingHorizontal: 2,
             },
+            dense && { minHeight: 44, paddingVertical: 4 },
             active === tab.route && s.activeTab,
           ]}
         >
-          <Icon
-            name={tab.icon}
-            size={18}
-            color={active === tab.route ? colors.primaryDark : colors.muted}
-          />
+          {!dense && (
+            <Icon
+              name={tab.icon}
+              size={18}
+              color={active === tab.route ? colors.primaryDark : colors.muted}
+            />
+          )}
           <Text
             variant={compact ? "caption" : "label"}
             style={compact ? { fontSize: 11, lineHeight: 16 } : undefined}

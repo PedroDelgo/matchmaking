@@ -12,6 +12,7 @@ import {
 } from "../components/ui";
 import { Motion } from "../components/Motion";
 import {
+  CompetitionHeading,
   MatchCard,
   TournamentTabs,
   MissingTournament,
@@ -233,40 +234,49 @@ export function BracketScreen() {
     setDirection(index < current ? "backward" : "forward");
     setSelection({ tournamentId: t.id, round: index });
   };
+  const dense = width < tokens.breakpoints.tablet && t.status !== "draft";
+  const copyPanel = !source.cloud ? (
+    <ImportTournament
+      key={`${t.id}:${source.client?.userId ?? "signed-out"}`}
+      tournament={t}
+    />
+  ) : null;
+  const games = t.matches
+    .filter((m) => m.roundIndex === current)
+    .sort((a, b) => a.positionIndex - b.positionIndex);
   const done = t.matches.filter((m) => m.status === "completed").length;
   return (
     <Shell>
-      <RemoteTournamentNotice source={source} />
-      {!source.cloud ? (
-        <ImportTournament
-          key={`${t.id}:${source.client?.userId ?? "signed-out"}`}
-          tournament={t}
+      <RemoteTournamentNotice dense={dense} source={source} />
+      {!dense && copyPanel}
+      {dense ? (
+        <CompetitionHeading t={t} cloud={source.cloud} />
+      ) : (
+        <PageHeading
+          eyebrow={`${t.modality} / MATA-MATA`}
+          title={t.name}
+          description={`${done} de ${t.capacity - 1} partidas concluídas · ${t.participants.length} participantes`}
+          action={
+            t.championId ? (
+              <Button
+                label="Ver campeão"
+                icon="trophy-outline"
+                onPress={() => router.push(source.href("champion"))}
+              />
+            ) : (
+              <Chip
+                label={
+                  t.status === "draft"
+                    ? "Em preparação"
+                    : "A disputa está valendo"
+                }
+                tone="orange"
+              />
+            )
+          }
         />
-      ) : null}
-      <PageHeading
-        eyebrow={`${t.modality} / MATA-MATA`}
-        title={t.name}
-        description={`${done} de ${t.capacity - 1} partidas concluídas · ${t.participants.length} participantes`}
-        action={
-          t.championId ? (
-            <Button
-              label="Ver campeão"
-              icon="trophy-outline"
-              onPress={() => router.push(source.href("champion"))}
-            />
-          ) : (
-            <Chip
-              label={
-                t.status === "draft"
-                  ? "Em preparação"
-                  : "A disputa está valendo"
-              }
-              tone="orange"
-            />
-          )
-        }
-      />
-      <TournamentTabs id={id} active="bracket" />
+      )}
+      <TournamentTabs dense={dense} id={id} active="bracket" />
       {t.status === "draft" ? (
         <EmptyState
           title="A chave ainda vai ganhar vida."
@@ -301,7 +311,7 @@ export function BracketScreen() {
                 onPress={() => router.push(source.href("champion"))}
               />
             </Panel>
-          ) : activeRound >= 0 ? (
+          ) : !dense && activeRound >= 0 ? (
             <View
               style={{
                 borderLeftWidth: tokens.border.emphasis,
@@ -331,18 +341,33 @@ export function BracketScreen() {
           ) : null}
           <View
             style={{
-              flexDirection: wide ? "row" : "column",
+              flexDirection: wide || dense ? "row" : "column",
               justifyContent: "space-between",
-              alignItems: wide ? "center" : "flex-start",
+              alignItems: wide || dense ? "center" : "flex-start",
               gap: 10,
-              marginBottom: 22,
+              marginBottom: dense ? 2 : 22,
+              flexWrap: "wrap",
             }}
           >
-            <Text variant="title">O caminho até o troféu</Text>
+            <Text
+              variant={dense ? "caption" : "title"}
+              style={{ flexShrink: 1 }}
+            >
+              O caminho até o troféu
+            </Text>
             {!wide ? (
               <Button
                 label={overview ? "Por rodada" : "Árvore completa"}
-                variant="outline"
+                variant={dense ? "ghost" : "outline"}
+                style={
+                  dense
+                    ? {
+                        paddingHorizontal: 4,
+                        paddingVertical: 2,
+                        minHeight: 44,
+                      }
+                    : undefined
+                }
                 icon="git-network-outline"
                 onPress={() => setOverview(!overview)}
               />
@@ -355,12 +380,22 @@ export function BracketScreen() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                style={{ marginBottom: 20 }}
-                contentContainerStyle={{ gap: 8 }}
+                style={{ marginBottom: dense ? 6 : 20, flexGrow: 0 }}
+                contentContainerStyle={{ gap: 8, flexGrow: 1 }}
               >
                 {t.rounds.map((r, i) => (
                   <Button
                     key={r.id}
+                    style={
+                      dense
+                        ? {
+                            flexGrow: 1,
+                            paddingHorizontal: 12,
+                            paddingVertical: 4,
+                            minHeight: 44,
+                          }
+                        : undefined
+                    }
                     label={r.label}
                     variant={current === i ? "secondary" : "outline"}
                     accessibilityState={{ selected: current === i }}
@@ -385,60 +420,73 @@ export function BracketScreen() {
                 preset="transition"
                 direction={direction}
               >
-                <View style={{ gap: tokens.spacing.md }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: tokens.spacing.sm,
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <Text variant="title" style={{ flexShrink: 1 }}>
-                      {selectedRound?.label}
+                <View style={{ gap: dense ? 8 : tokens.spacing.md }}>
+                  {dense ? (
+                    <Text variant="caption" color={colors.muted}>
+                      {selectedRound?.label} ·{" "}
+                      {games.filter((m) => m.status === "completed").length} de{" "}
+                      {games.length} concluídos
+                      {selectedRound?.status === "waiting" ? " · A seguir" : ""}
                     </Text>
-                    <Chip
-                      label={
-                        selectedRound?.status === "active"
-                          ? "Em disputa"
-                          : selectedRound?.status === "completed"
-                            ? "Concluída"
-                            : "A seguir"
-                      }
-                      tone={
-                        selectedRound?.status === "active"
-                          ? "orange"
-                          : "neutral"
-                      }
+                  ) : (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: tokens.spacing.sm,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <Text variant="title" style={{ flexShrink: 1 }}>
+                        {selectedRound?.label}
+                      </Text>
+                      <Chip
+                        label={
+                          selectedRound?.status === "active"
+                            ? "Em disputa"
+                            : selectedRound?.status === "completed"
+                              ? "Concluída"
+                              : "A seguir"
+                        }
+                        tone={
+                          selectedRound?.status === "active"
+                            ? "orange"
+                            : "neutral"
+                        }
+                      />
+                    </View>
+                  )}
+                  {games.map((m) => (
+                    <MatchCard
+                      dense={dense}
+                      key={m.id}
+                      match={m}
+                      tournament={t}
                     />
-                  </View>
-                  {t.matches
-                    .filter((m) => m.roundIndex === current)
-                    .sort((a, b) => a.positionIndex - b.positionIndex)
-                    .map((m) => (
-                      <MatchCard key={m.id} match={m} tournament={t} />
-                    ))}
+                  ))}
                 </View>
               </Motion>
-              <View style={{ flexDirection: "row", gap: 12, marginTop: 20 }}>
-                <Button
-                  label="Anterior"
-                  variant="outline"
-                  icon="arrow-back"
-                  disabled={current === 0}
-                  onPress={() => selectRound(current - 1)}
-                  style={{ flex: 1 }}
-                />
-                <Button
-                  label="Próxima"
-                  variant="outline"
-                  icon="arrow-forward"
-                  disabled={current === t.rounds.length - 1}
-                  onPress={() => selectRound(current + 1)}
-                  style={{ flex: 1 }}
-                />
-              </View>
+              {(!dense || t.rounds.length > 2) && (
+                <View style={{ flexDirection: "row", gap: 12, marginTop: 20 }}>
+                  <Button
+                    label="Anterior"
+                    variant="outline"
+                    icon="arrow-back"
+                    disabled={current === 0}
+                    onPress={() => selectRound(current - 1)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    label="Próxima"
+                    variant="outline"
+                    icon="arrow-forward"
+                    disabled={current === t.rounds.length - 1}
+                    onPress={() => selectRound(current + 1)}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              )}
             </>
           )}
           <Text
@@ -446,10 +494,13 @@ export function BracketScreen() {
             color={colors.muted}
             style={{ marginTop: 20 }}
           >
-            Toque em um confronto para registrar ou revisar o resultado.
+            {source.canManage
+              ? "Toque em um confronto para registrar ou revisar o resultado."
+              : "Toque em um confronto para acompanhar a partida."}
           </Text>
         </>
       )}
+      {dense && <View style={{ marginTop: 20 }}>{copyPanel}</View>}
     </Shell>
   );
 }

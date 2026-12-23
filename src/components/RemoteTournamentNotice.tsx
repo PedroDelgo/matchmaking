@@ -6,30 +6,41 @@ import type { useTournament } from "../features/tournaments/useTournament";
 import { ConnectionStatus } from "./ConnectionStatus";
 export function RemoteTournamentNotice({
   source,
+  dense = false,
   onRetryConfirmed,
 }: {
+  dense?: boolean;
   source: ReturnType<typeof useTournament>;
   onRetryConfirmed?: () => void;
 }) {
   const [retryError, setRetryError] = useState("");
   if (!source.cloud) return null;
+  const concise =
+    dense &&
+    source.status === "success" &&
+    !source.busy &&
+    !source.pending &&
+    !source.preview &&
+    !source.error;
   return (
-    <View style={{ gap: 12, marginBottom: 20 }}>
-      <Text variant="label">
-        Na nuvem
-        {source.preview
-          ? " · resultado provisório"
-          : source.tournament
-            ? " · revisão confirmada"
-            : ""}
-      </Text>
+    <View style={concise ? { marginBottom: 6 } : { gap: 12, marginBottom: 20 }}>
+      {!concise && (
+        <Text variant="label">
+          Na nuvem
+          {source.preview
+            ? " · resultado provisório"
+            : source.tournament
+              ? " · revisão confirmada"
+              : ""}
+        </Text>
+      )}
       <View
         style={{
           flexDirection: "row",
           gap: 12,
           alignItems: "center",
           justifyContent: "space-between",
-          flexWrap: "wrap",
+          flexWrap: concise ? "nowrap" : "wrap",
         }}
       >
         <ConnectionStatus
@@ -40,6 +51,7 @@ export function RemoteTournamentNotice({
         {source.client && source.sync?.status !== "access-ended" && (
           <Button
             label="Atualizar"
+            style={concise ? { paddingHorizontal: 4 } : undefined}
             accessibilityLabel="Atualizar sincronização"
             icon="refresh-outline"
             variant="ghost"
@@ -70,17 +82,19 @@ export function RemoteTournamentNotice({
           }}
         />
       ) : null}
-      <Text accessibilityLiveRegion="polite" variant="caption">
-        {source.busy
-          ? "Salvando…"
-          : source.pending
-            ? "Conferência pendente"
-            : source.status === "offline"
-              ? "Sem conexão"
-              : source.tournament && source.status === "success"
-                ? "Salvo"
-                : ""}
-      </Text>
+      {!concise && (
+        <Text accessibilityLiveRegion="polite" variant="caption">
+          {source.busy
+            ? "Salvando…"
+            : source.pending
+              ? "Conferência pendente"
+              : source.status === "offline"
+                ? "Sem conexão"
+                : source.tournament && source.status === "success"
+                  ? "Salvo"
+                  : ""}
+        </Text>
+      )}
       {retryError ? <Notice tone="error" message={retryError} /> : null}
       {source.pending && !source.busy ? (
         <>

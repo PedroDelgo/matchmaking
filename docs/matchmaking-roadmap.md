@@ -1,6 +1,6 @@
 # Matchmaking | Roadmap de produto
 
-**Próxima decisão de Pedro** — revisar [Sala e Home da 5.3B](phase-5-3b-continuity.md). Publicação e homologação dependem de autorização.
+**Próxima decisão de Pedro** — avaliar as [sobreposições em 320 px](mm-007-web-homologation.md). Correção visual e pesquisa Refero aguardam autorização separada.
 
 ## Base recuperada
 
@@ -15,8 +15,8 @@ A branch `feat/product-experience-phase5-2` encerrou a 5.2 em `cea4ec9`, 11 comm
 | MM-003 · P1 | MM-001 e MM-002 | Codex | Conferir inventário, medidas e amostra visual nas cinco larguras. Ver B29, B42 e B65 na revisão. | Concluída sobre capturas. Reservar execução para validação autorizada. |
 | MM-004 · P1 | MM-003 | Punk e Pedro | Registrar a escolha de direção visual por Pedro | Arena Compacta aprovada. Implementações autorizadas para 5.3A e 5.3B. |
 | MM-005 · P1 | [Plano 5.1](phase-5-product-experience-plan.md) e intro aprovada | Codex | Orientação, listas, continuidade e identidade conforme [5.2](phase-5-2-product-experience-continuity.md) | Implementada e documentada localmente em cea4ec9. Reaproveitar. |
-| MM-006 · P1 | MM-004 aprovada, MM-005 e autorização de implementação | Codex | Conferir chave e ranking, inclusão na sala e retomada na Home em 320 e 390 px | [5.3A](phase-5-3a-continuity.md) aprovada na main em 24b8c99. [5.3B](phase-5-3b-continuity.md) validada localmente com simulações. Aguarda revisão visual de Pedro. |
-| MM-007 · P2 | MM-006 e autorização de homologação | Codex e Pedro | Registrar resultados web por largura, papel e estado, separando simulação de serviço real | Aguarda aprovação. Revisar evidências com Pedro. |
+| MM-006 · P1 | MM-004 e MM-005 | Codex e Pedro | Conferir chave, ranking, sala e Home | Aprovadas e publicadas na main do GitHub — [5.3A](phase-5-3a-continuity.md) em 24b8c99 e [5.3B](phase-5-3b-continuity.md) em 62c309b. |
+| MM-007 · P2 | MM-006 e autorização de homologação | Codex e Pedro | Registrar resultados web por largura, papel e estado | [Homologação parcial](mm-007-web-homologation.md). Simulação aprovada em 390 px. Sobreposição em 320 px nos dois perfis. |
 
 ## Backlog
 

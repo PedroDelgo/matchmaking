@@ -104,13 +104,17 @@ test("dados locais alimentam cards, filtros e perfil, sem números fictícios", 
     path: `.artifacts/stage2-cards-${info.project.name}.png`,
   });
   if (info.project.name === "desktop" || info.project.name === "tablet") {
-    // The active cup now leads the Home; keep the multi-column layout guarantee.
-    const first = await page
+    // The active cup leads above the grid. The other two cards share a row.
+    const featured = await page
         .getByRole("button", { name: "Abrir Liga dos amigos", exact: true })
         .boundingBox(),
-      second = await page
+      first = await page
         .getByRole("button", { name: "Abrir Copa de sábado", exact: true })
+        .boundingBox(),
+      second = await page
+        .getByRole("button", { name: "Abrir Desafio da praça", exact: true })
         .boundingBox();
+    expect(featured!.y + featured!.height).toBeLessThan(first!.y);
     expect(second!.x).toBeGreaterThan(first!.x);
     expect(Math.abs(second!.y - first!.y)).toBeLessThan(3);
   }

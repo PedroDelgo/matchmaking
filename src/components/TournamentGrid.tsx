@@ -29,33 +29,7 @@ export function TournamentGrid({
   const columns = tablet
     ? Math.min(maxColumns, Math.max(1, Math.floor((width + gap) / (320 + gap))))
     : 1;
-  const items = [
-    ...tournaments.map((t) => ({
-      key: `local:${t.id}`,
-      tournament: t,
-      summary: undefined as TournamentSummary | undefined,
-    })),
-    ...summaries.map((t) => ({
-      key: `cloud:${t.tournamentId}`,
-      tournament: undefined as Tournament | undefined,
-      summary: t,
-    })),
-  ];
-  if (prioritizeActive) {
-    const priority = { active: 0, draft: 1, completed: 2 };
-    items.sort((a, b) => {
-      const first = (a.tournament ?? a.summary)!,
-        second = (b.tournament ?? b.summary)!;
-      const firstDate =
-        a.summary?.updatedAt ?? a.tournament?.startedAt ?? first.createdAt;
-      const secondDate =
-        b.summary?.updatedAt ?? b.tournament?.startedAt ?? second.createdAt;
-      return (
-        priority[first.status] - priority[second.status] ||
-        (Date.parse(secondDate) || 0) - (Date.parse(firstDate) || 0)
-      );
-    });
-  }
+  const items = tournamentItems(tournaments, summaries, prioritizeActive);
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -83,4 +57,39 @@ export function TournamentGrid({
       ))}
     </View>
   );
+}
+
+export function tournamentItems(
+  tournaments: Tournament[],
+  summaries: TournamentSummary[],
+  prioritizeActive: boolean,
+) {
+  const items = [
+    ...tournaments.map((t) => ({
+      key: `local:${t.id}`,
+      tournament: t,
+      summary: undefined as TournamentSummary | undefined,
+    })),
+    ...summaries.map((t) => ({
+      key: `cloud:${t.tournamentId}`,
+      tournament: undefined as Tournament | undefined,
+      summary: t,
+    })),
+  ];
+  if (prioritizeActive) {
+    const priority = { active: 0, draft: 1, completed: 2 };
+    items.sort((a, b) => {
+      const first = (a.tournament ?? a.summary)!,
+        second = (b.tournament ?? b.summary)!;
+      const firstDate =
+        a.summary?.updatedAt ?? a.tournament?.startedAt ?? first.createdAt;
+      const secondDate =
+        b.summary?.updatedAt ?? b.tournament?.startedAt ?? second.createdAt;
+      return (
+        priority[first.status] - priority[second.status] ||
+        (Date.parse(secondDate) || 0) - (Date.parse(firstDate) || 0)
+      );
+    });
+  }
+  return items;
 }

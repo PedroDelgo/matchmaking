@@ -2,10 +2,18 @@ import React, { useState } from "react";
 import { View, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Shell } from "../components/Shell";
-import { Text, Button, Panel, Icon } from "../components/ui";
+import {
+  Text,
+  Button,
+  Panel,
+  Icon,
+  InteractiveCard,
+  Progress,
+} from "../components/ui";
 import { TournamentListFeedback } from "../components/TournamentListFeedback";
 import { Motion } from "../components/Motion";
-import { TournamentGrid } from "../components/TournamentGrid";
+import { participantLabel } from "../features/tournaments/domain/labels";
+import { TournamentGrid, tournamentItems } from "../components/TournamentGrid";
 import { useAppStore } from "../store/useAppStore";
 import { colors, fonts, tokens, typography } from "../theme/tokens";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
@@ -187,6 +195,108 @@ function BracketArtwork() {
     </View>
   );
 }
+function ResumeCard({
+  item,
+}: {
+  item: ReturnType<typeof tournamentItems>[number];
+}) {
+  const { tournament, summary } = item;
+  const t = (tournament ?? summary)!;
+  const draft = t.status === "draft";
+  const next = tournament?.matches.find((m) => m.status === "ready");
+  const matchup =
+    tournament && next
+      ? `${participantLabel(tournament, next.participant1Id)} × ${participantLabel(tournament, next.participant2Id)}`
+      : undefined;
+  const round = next && tournament?.rounds[next.roundIndex]?.label;
+  const count = draft
+    ? (tournament?.participants.length ?? summary!.participantCount)
+    : (tournament?.matches.filter((m) => m.status === "completed").length ??
+      summary!.completedMatches);
+  const total = draft ? t.capacity : t.capacity - 1;
+  const origin = summary ? "Na nuvem" : "Neste dispositivo";
+  const action = draft ? "Retomar sala" : "Continuar disputa";
+  return (
+    <InteractiveCard
+      accessibilityLabel={`Abrir ${t.name}`}
+      accessibilityHint={[origin, matchup, action].filter(Boolean).join(". ")}
+      onPress={() =>
+        router.push(
+          summary
+            ? `/tournament/${summary.tournamentId}?source=cloud`
+            : `/tournament/${tournament!.id}`,
+        )
+      }
+      style={{
+        padding: 16,
+        backgroundColor: colors.ink,
+        borderColor: colors.ink,
+        gap: 10,
+        borderRadius: tokens.radius.hero,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          gap: 6,
+          flexWrap: "wrap",
+        }}
+      >
+        <Text variant="label" color={colors.primary}>
+          {draft ? "Em preparação" : "Em andamento"}
+        </Text>
+        <Text variant="caption" color={colors.inverseMuted}>
+          {count}/{total} {draft ? "participantes" : "jogos"}
+        </Text>
+      </View>
+      <Progress
+        label={draft ? "Ocupação das vagas" : "Progresso do campeonato"}
+        value={count / total}
+      />
+      <View style={{ gap: 2 }}>
+        <Text
+          variant="title"
+          accessibilityRole="header"
+          color={colors.white}
+          style={{ fontSize: 28, lineHeight: 32 }}
+        >
+          {t.name}
+        </Text>
+        <Text variant="caption" color={colors.inverseMuted}>
+          {origin} · {t.modality}
+          {summary
+            ? ` · atualizado em ${new Date(summary.updatedAt).toLocaleDateString("pt-BR")}`
+            : ""}
+        </Text>
+      </View>
+      {matchup && (
+        <View style={{ gap: 2 }}>
+          <Text variant="caption" color={colors.inverseMuted}>
+            Próximo confronto · {round}
+          </Text>
+          <Text variant="heading" color={colors.white}>
+            {matchup}
+          </Text>
+        </View>
+      )}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          backgroundColor: colors.primary,
+          minHeight: 48,
+          borderRadius: 10,
+          paddingHorizontal: 14,
+        }}
+      >
+        <Text style={{ fontFamily: fonts.bold, flexShrink: 1 }}>{action}</Text>
+        <Icon name="arrow-forward" size={20} />
+      </View>
+    </InteractiveCard>
+  );
+}
 export function HomeScreen() {
   const remote = useRemoteTournaments(),
     [source, setSource] = useState("all");
@@ -196,6 +306,13 @@ export function HomeScreen() {
   const identity = useDisplayIdentity();
   const { desktop: wide, tablet, compact } = useResponsiveLayout();
   const total = tournaments.length + remote.items.length;
+  const local = source === "cloud" ? [] : tournaments;
+  const cloud = source === "local" ? [] : remote.items;
+  const first = tournamentItems(local, cloud, true)[0];
+  const featured =
+    first && (first.tournament ?? first.summary)!.status !== "completed"
+      ? first
+      : undefined;
   const firstAccess =
     total === 0 &&
     auth.status !== "initializing" &&
@@ -317,6 +434,24 @@ export function HomeScreen() {
               </View>
             )}
           </View>
+        ) : featured ? (
+          <View style={{ gap: 10, marginBottom: compact ? 8 : 16 }}>
+            <ResumeCard item={featured} />
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Button
+                label="Criar campeonato"
+                variant="outline"
+                onPress={() => router.push("/tournament/create")}
+                style={{ flex: 1, paddingHorizontal: 6 }}
+              />
+              <Button
+                label="Entrar com código"
+                variant="outline"
+                onPress={() => router.push("/invite")}
+                style={{ flex: 1, paddingHorizontal: 6 }}
+              />
+            </View>
+          </View>
         ) : (
           <View
             style={{
@@ -332,7 +467,7 @@ export function HomeScreen() {
               color={colors.white}
               accessibilityRole="header"
             >
-              {ongoing ? "A disputa continua." : "Próxima disputa?"}
+              Próxima disputa?
             </Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Button
@@ -370,7 +505,11 @@ export function HomeScreen() {
           >
             <Text
               variant="title"
-              style={{ flex: 1, fontSize: 28, lineHeight: 32 }}
+              style={{
+                flex: 1,
+                fontSize: compact ? 22 : 28,
+                lineHeight: compact ? 26 : 32,
+              }}
             >
               Meus campeonatos
             </Text>
@@ -387,15 +526,17 @@ export function HomeScreen() {
             <TournamentOriginFilter value={source} onChange={setSource} />
           </View>
           {source !== "local" ? <CloudListNotice compact /> : null}
-          {(source !== "cloud" ? tournaments.length : 0) +
-            (source !== "local" ? remote.items.length : 0) >
-          0 ? (
+          {featured && local.length + cloud.length === 1 ? (
+            <Text variant="caption" color={colors.muted}>
+              O campeonato deste filtro está em destaque acima.
+            </Text>
+          ) : local.length + cloud.length > 0 ? (
             <TournamentGrid
               compact
               prioritizeActive
-              limit={3}
-              tournaments={source === "cloud" ? [] : tournaments}
-              summaries={source === "local" ? [] : remote.items}
+              limit={featured ? 2 : 3}
+              tournaments={local.filter((t) => t !== featured?.tournament)}
+              summaries={cloud.filter((t) => t !== featured?.summary)}
             />
           ) : (
             <TournamentListFeedback

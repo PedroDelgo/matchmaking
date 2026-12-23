@@ -98,12 +98,14 @@ export function LobbyScreen() {
     );
   const full = t.participants.length === t.capacity,
     hasProfile = t.participants.some((p) => p.profileId === profile.id);
+  const dense = width < tokens.breakpoints.tablet && t.status === "draft";
   const duplicate =
     !!name.trim() &&
     t.participants.some(
       (p) =>
+        p.id !== editingId &&
         p.displayName.toLocaleLowerCase("pt-BR") ===
-        name.trim().toLocaleLowerCase("pt-BR"),
+          name.trim().toLocaleLowerCase("pt-BR"),
     );
   const add = async (n: string, profileId?: string) => {
     if (
@@ -143,7 +145,7 @@ export function LobbyScreen() {
   };
   const checkpoint = async (start = false) => {
     if (!source.canManage || source.busy || source.pending)
-      throw new Error("Aguarde a confirma??o da tentativa anterior.");
+      throw new Error("Aguarde a confirmação da tentativa anterior.");
     if (!participantDraft.dirty) return start ? source.start() : t;
     if (participantDraft.conflict)
       throw new Error(
@@ -187,37 +189,58 @@ export function LobbyScreen() {
   return (
     <Shell>
       <RemoteTournamentNotice
+        dense={dense}
         source={source}
         onRetryConfirmed={participantDraft.clear}
       />
-      <PageHeading
-        eyebrow={`${t.modality} / MATA-MATA`}
-        title={t.name}
-        description={
-          source.cloud
-            ? `Na nuvem · ${t.capacity} vagas · ${source.canManage ? "Você organiza" : source.access?.role === "participant" ? "Você participa" : "Você acompanha"}`
-            : `Neste dispositivo · ${t.capacity} vagas · Organizador: ${profile.nickname}`
-        }
-        action={
-          <Chip
-            label={
-              t.status === "draft"
-                ? full
-                  ? "Sala completa"
-                  : "Aguardando participantes"
-                : t.status === "completed"
-                  ? "Finalizado"
-                  : "Torneio iniciado"
-            }
-            tone="orange"
-          />
-        }
-      />
+      {dense ? (
+        <View style={{ gap: 2 }}>
+          <Text variant="label" color={colors.primaryDark}>
+            {t.modality} / Mata-mata
+          </Text>
+          <Text
+            variant="title"
+            accessibilityRole="header"
+            style={{ fontSize: 28, lineHeight: 32 }}
+          >
+            {t.name}
+          </Text>
+          <Text variant="caption" color={colors.muted}>
+            {source.cloud
+              ? `Na nuvem · ${source.canManage ? "Você organiza" : source.access?.role === "participant" ? "Você participa" : "Você acompanha"}`
+              : "Neste dispositivo · Você organiza"}
+          </Text>
+        </View>
+      ) : (
+        <PageHeading
+          eyebrow={`${t.modality} / MATA-MATA`}
+          title={t.name}
+          description={
+            source.cloud
+              ? `Na nuvem · ${t.capacity} vagas · ${source.canManage ? "Você organiza" : source.access?.role === "participant" ? "Você participa" : "Você acompanha"}`
+              : `Neste dispositivo · ${t.capacity} vagas · Organizador: ${profile.nickname}`
+          }
+          action={
+            <Chip
+              label={
+                t.status === "draft"
+                  ? full
+                    ? "Sala completa"
+                    : "Aguardando participantes"
+                  : t.status === "completed"
+                    ? "Finalizado"
+                    : "Torneio iniciado"
+              }
+              tone="orange"
+            />
+          }
+        />
+      )}
       {!source.cloud && showImport === "1" ? (
         <ImportTournament key={`${t.id}:return`} tournament={t} />
       ) : null}
-      <TournamentTabs id={id} active="lobby" />
-      {created === "1" && t.status === "draft" && (
+      <TournamentTabs dense={dense} id={id} active="lobby" />
+      {!dense && created === "1" && t.status === "draft" && (
         <View style={{ marginBottom: 20 }}>
           <Notice
             tone="success"
@@ -227,19 +250,29 @@ export function LobbyScreen() {
       )}
       <View style={{ flexDirection: wide ? "row" : "column", gap: 24 }}>
         <View style={{ flex: 1, gap: 20 }}>
-          <Panel style={{ gap: 16 }}>
+          <Panel style={dense ? { gap: 10, padding: 14 } : { gap: 16 }}>
             <View
               style={{
-                flexDirection: wide ? "row" : "column",
+                flexDirection: wide || dense ? "row" : "column",
+                flexWrap: "wrap",
                 justifyContent: "space-between",
-                alignItems: wide ? "center" : "flex-start",
+                alignItems: wide || dense ? "center" : "flex-start",
                 gap: 8,
               }}
             >
-              <Text variant="title">A galera da disputa</Text>
+              <Text
+                variant="title"
+                style={dense ? { fontSize: 21, lineHeight: 26 } : undefined}
+              >
+                A galera da disputa
+              </Text>
               <Text variant="label" accessibilityLiveRegion="polite">
                 {t.participants.length}/{t.capacity}{" "}
-                {participantDraft.dirty ? "no rascunho" : "confirmados"}
+                {participantDraft.dirty
+                  ? "no rascunho"
+                  : dense
+                    ? "vagas ocupadas"
+                    : "confirmados"}
               </Text>
             </View>
             <Progress
@@ -289,6 +322,8 @@ export function LobbyScreen() {
                   }}
                 >
                   <Field
+                    key={editingId ?? "add"}
+                    autoFocus={!!editingId}
                     label="Nome ou apelido"
                     value={name}
                     maxLength={40}
@@ -348,6 +383,20 @@ export function LobbyScreen() {
                   />
                 ) : null}
               </>
+            )}
+            {dense && created === "1" && !t.participants.length && (
+              <Text
+                variant="caption"
+                color={colors.success}
+                accessibilityLiveRegion="polite"
+              >
+                Campeonato criado! Agora é hora de reunir a galera.
+              </Text>
+            )}
+            {dense && !source.cloud && (
+              <Text variant="caption" color={colors.muted}>
+                Organizador: {profile.nickname}
+              </Text>
             )}
             {source.cloud && participantDraft.dirty && (
               <View style={{ gap: 12 }}>
@@ -547,7 +596,11 @@ export function LobbyScreen() {
             <Text variant="title">Quem enfrenta quem?</Text>
             <Text color={colors.muted}>
               {t.status === "draft"
-                ? "Complete a sala e deixe o sorteio definir os confrontos. Daqui até o troféu, vale cada ponto."
+                ? full
+                  ? source.canManage
+                    ? "Sorteie os confrontos para começar."
+                    : "Aguarde o sorteio do organizador."
+                  : "Complete a sala e deixe o sorteio definir os confrontos. Daqui até o troféu, vale cada ponto."
                 : "Os confrontos já foram sorteados e estão salvos. A disputa continua no chaveamento."}
             </Text>
             <Text variant="caption" color={colors.muted}>

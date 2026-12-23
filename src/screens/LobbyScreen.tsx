@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { View, type TextInput, useWindowDimensions } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import Animated, {
   FadeInDown,
@@ -61,6 +61,13 @@ export function LobbyScreen() {
     [drawing, setDrawing] = useState(false),
     [editingId, setEditingId] = useState<string | null>(null),
     [savingParticipants, setSavingParticipants] = useState(false);
+  const nameInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  React.useEffect(() => {
+    if (!editingId) return;
+    // Focus after the edit action has released its pointer and the field is enabled.
+    const frame = requestAnimationFrame(() => nameInput.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [editingId]);
   const { width } = useWindowDimensions();
   const wide = width >= tokens.breakpoints.desktop,
     compact = width < tokens.breakpoints.compact,
@@ -322,8 +329,8 @@ export function LobbyScreen() {
                   }}
                 >
                   <Field
-                    key={editingId ?? "add"}
-                    autoFocus={!!editingId}
+                    inputRef={nameInput}
+
                     label="Nome ou apelido"
                     value={name}
                     maxLength={40}

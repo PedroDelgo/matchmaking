@@ -290,6 +290,7 @@ export function InteractiveCard({
   );
 }
 export function Field({
+  inputRef: suppliedRef,
   label,
   error,
   helper,
@@ -297,6 +298,7 @@ export function Field({
   style,
   ...props
 }: TextInputProps & {
+  inputRef?: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
   label: string;
   error?: string;
   helper?: string;
@@ -305,7 +307,8 @@ export function Field({
   const [focus, setFocus] = useState(false);
   const brandFonts = useBrandFonts(),
     hintId = useId();
-  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const fallbackRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const inputRef = suppliedRef ?? fallbackRef;
   return (
     <View style={[{ gap: 8, minWidth: 0 }, containerStyle]}>
       <Text variant="label" onPress={() => inputRef.current?.focus()}>

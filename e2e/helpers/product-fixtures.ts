@@ -31,6 +31,8 @@ export async function controlledAccount(
   options: {
     role?: "organizer" | "viewer";
     signedIn?: boolean;
+    guest?: boolean;
+    pageSize?: number;
     list?: "loading" | "error" | "success";
     cups?: Record<string, Tournament>;
   } = {},
@@ -45,7 +47,7 @@ export async function controlledAccount(
     email_confirmed_at: now,
     created_at: now,
     updated_at: now,
-    is_anonymous: false,
+    is_anonymous: options.guest ?? false,
     app_metadata: { provider: "email", providers: ["email"] },
     user_metadata: {},
   };
@@ -143,6 +145,14 @@ export async function controlledAccount(
           updatedAt: t.createdAt,
         }),
       );
+      if (options.pageSize) {
+        const start = Number(url.searchParams.get("cursor") ?? 0),
+          end = start + options.pageSize;
+        return send({
+          items: items.slice(start, end),
+          nextCursor: end < items.length ? String(end) : null,
+        });
+      }
       return send({ items, nextCursor: null });
     }
     if (path === "/tournament-imports" && request.method() === "POST") {

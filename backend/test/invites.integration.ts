@@ -27,6 +27,227 @@ const pepper = randomBytes(32).toString("base64url"),
   invites = createInviteService(pool, options),
   cloud = createTournamentService(pool),
   execute = createCommandService(pool);
+test("league: invitations, six draws, replay, rollback, changed leaders and revocation", async () => {
+  const owner = await actor(),
+    viewer = await actor(),
+    player = await actor();
+  const operation = {
+    commandId: randomUUID(),
+    commandVersion: 1,
+    type: "create_tournament",
+    payload: {
+      format: "round_robin",
+      capacity: 4,
+      name: "Liga",
+      modality: "Futebol",
+    },
+  };
+  const initial = await cloud.operate(owner, operation);
+  assert.deepEqual(await cloud.operate(owner, operation), initial);
+  const tournamentId = initial.tournamentId,
+    s = { owner, tournamentId };
+  const join = await issue(s),
+    watch = await issue(s, "viewer");
+  assert.equal(
+    (await invites.preview({ kind: "token", value: watch.token }, "127.0.0.1"))
+      .format,
+    "round_robin",
+  );
+  await invites.accept(player, acceptance(join.token, "A"), "127.0.0.1");
+  await invites.accept(viewer, acceptance(watch.token), "127.0.0.1");
+  let cur = await cloud.detail(owner, tournamentId);
+  const cmd = (type: string, payload: unknown) => ({
+    commandVersion: 1,
+    commandId: randomUUID(),
+    tournamentId,
+    expectedRevision: cur.revision,
+    type,
+    payload,
+  });
+  const start = cmd("checkpoint_participants", {
+    additions: ["B", "C", "D"],
+    removals: [],
+    start: true,
+  });
+  await assert.rejects(execute(player, start), error("FORBIDDEN"));
+  cur = await execute(owner, start);
+  const [a, b, c, d] = cur.tournament.participants.map((p) => p.id);
+  const decision = () => cmd("decide_league_title", { participantId: a });
+  await assert.rejects(
+    execute(owner, decision()),
+    error("INVALID_DOMAIN_COMMAND"),
+  );
+  const games = cur.tournament.matches;
+  assert.equal(games.length, 6);
+  const first = cmd("record_league_result", {
+    matchId: games[0].id,
+    score1: 0,
+    score2: 0,
+  });
+  await assert.rejects(execute(viewer, first), error("FORBIDDEN"));
+  await assert.rejects(
+    createCommandService(pool, {
+      afterSave: () => {
+        throw Error("rollback");
+      },
+    })(owner, first),
+    /rollback/,
+  );
+  assert.deepEqual(
+    (await cloud.detail(owner, tournamentId)).tournament,
+    cur.tournament,
+  );
+  const race = await Promise.allSettled([
+    execute(owner, first),
+    execute(owner, { ...first, commandId: randomUUID() }),
+  ]);
+  assert.equal(race.filter((v) => v.status === "fulfilled").length, 1);
+  assert.ok(
+    race.some(
+      (v) => v.status === "rejected" && error("REVISION_CONFLICT")(v.reason),
+    ),
+  );
+  cur = await cloud.detail(owner, tournamentId);
+  for (const m of games.slice(1))
+    cur = await execute(
+      owner,
+      cmd("record_league_result", { matchId: m.id, score1: 0, score2: 0 }),
+    );
+  assert.equal(cur.tournament.status, "active");
+  const title = decision();
+  cur = await execute(owner, title);
+  assert.deepEqual(await execute(owner, title), cur);
+  assert.equal(
+    (await cloud.detail(viewer, tournamentId)).tournament.championId,
+    a,
+  );
+  const previous = cur;
+  const pair = (x: string, y: string) =>
+    games.find(
+      (m) =>
+        [m.participant1Id, m.participant2Id].includes(x) &&
+        [m.participant1Id, m.participant2Id].includes(y),
+    )!;
+  const bc = pair(b, c);
+  cur = await execute(
+    owner,
+    cmd("correct_league_result", { matchId: bc.id, score1: 1, score2: 1 }),
+  );
+  assert.ok(cur.syncSequence! > previous.syncSequence!);
+  assert.deepEqual(
+    cur.tournament.matches.filter((m) => m.id !== bc.id),
+    previous.tournament.matches.filter((m) => m.id !== bc.id),
+  );
+  for (const user of [owner, viewer, player]) {
+    const now = await cloud.detail(user, tournamentId);
+    assert.equal(now.tournament.championId, undefined);
+    assert.equal(now.tournament.decision, undefined);
+    assert.deepEqual(
+      now.ranking.filter((p) => p.position === 1).map((p) => p.participantId),
+      [b, c],
+    );
+  }
+  await assert.rejects(
+    execute(owner, decision()),
+    error("INVALID_DOMAIN_COMMAND"),
+  );
+  const cd = pair(c, d);
+  cur = await execute(
+    owner,
+    cmd("correct_league_result", {
+      matchId: cd.id,
+      score1: Number(cd.participant1Id === c),
+      score2: Number(cd.participant2Id === c),
+    }),
+  );
+  assert.equal(cur.tournament.championId, c);
+  assert.equal((cur.ranking[0] as { leaguePoints?: number }).leaguePoints, 5);
+  assert.equal(
+    (await cloud.list(player, new URLSearchParams())).items[0].totalMatches,
+    6,
+  );
+  await invites.manage(
+    owner,
+    management(tournamentId, "remove_member", { userId: viewer.userId }),
+  );
+  await assert.rejects(cloud.detail(viewer, tournamentId), error("FORBIDDEN"));
+  await asClient(admin, viewer.userId, async (client) => {
+    assert.equal(
+      (
+        await client.query(
+          "select * from public.matches where tournament_id=$1",
+          [tournamentId],
+        )
+      ).rowCount,
+      0,
+    );
+  });
+});
+test("league: strict v2 transfer, calendar, immutable originals, replay and capacity", async () => {
+  const user = await actor();
+  const create = (capacity: number) =>
+    cloud.operate(user, {
+      commandId: randomUUID(),
+      commandVersion: 1,
+      type: "create_tournament",
+      payload: {
+        format: "round_robin",
+        capacity,
+        name: "Liga",
+        modality: "Futebol",
+      },
+    });
+  await assert.rejects(create(16), error("INVALID_FORMAT"));
+  const r = await create(8);
+  const started = await execute(user, {
+    commandVersion: 1,
+    commandId: randomUUID(),
+    tournamentId: r.tournamentId,
+    expectedRevision: r.revision,
+    type: "checkpoint_participants",
+    payload: { additions: Array.from("ABCDEFGH"), removals: [], start: true },
+  });
+  const snapshot = started.tournament;
+  assert.equal(snapshot.matches.length, 28);
+  const original = structuredClone(snapshot);
+  const payload = {
+    snapshotVersion: 2,
+    installationId: randomUUID(),
+    importId: randomUUID(),
+    snapshot,
+  };
+  const op = {
+    commandVersion: 1,
+    commandId: randomUUID(),
+    type: "import_tournament",
+    payload,
+  };
+  await assert.rejects(
+    cloud.operate(user, { ...op, payload: { ...payload, snapshotVersion: 1 } }),
+    error("INVALID_SNAPSHOT"),
+  );
+  for (const bad of [
+    { ...snapshot, extra: true },
+    { ...snapshot, championId: "A" },
+    { ...snapshot, matches: snapshot.matches.slice(1) },
+    { ...snapshot, decision: { participantId: "A", at: snapshot.createdAt } },
+  ])
+    await assert.rejects(
+      cloud.operate(user, { ...op, payload: { ...payload, snapshot: bad } }),
+      error("INVALID_SNAPSHOT"),
+    );
+  const copy = await cloud.operate(user, op);
+  assert.notEqual(copy.tournamentId, r.tournamentId);
+  assert.deepEqual(
+    await cloud.operate(user, { ...op, commandId: randomUUID() }),
+    copy,
+  );
+  assert.deepEqual(
+    (await cloud.detail(user, copy.tournamentId)).tournament,
+    original,
+  );
+  assert.deepEqual(snapshot, original);
+});
 const error = (code: string) => (e: unknown) =>
   e instanceof CommandError && e.code === code;
 async function actor(isAnonymous = false) {

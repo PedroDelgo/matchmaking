@@ -42,12 +42,15 @@ try {
       .filter((f) => f.endsWith(".sql"))
       .sort()) {
       await target.query(await readFile(`supabase/migrations/${file}`, "utf8"));
-      if (file === "20261130000800_participant_checkpoints.sql")
+      if (
+        process.env.MM_TEST_MODE !== "fresh" &&
+        file === "20261130000800_participant_checkpoints.sql"
+      )
         verifyUpgrade = await prepareCheckpointUpgrade(target);
     }
-    if (!verifyUpgrade)
+    if (!verifyUpgrade && process.env.MM_TEST_MODE !== "fresh")
       throw new Error("Legacy checkpoint migration was not exercised");
-    await verifyUpgrade();
+    await verifyUpgrade?.();
     await target.query(await readFile("supabase/tests/access.sql", "utf8"));
     await target.query(
       `create role ${login} login noinherit nosuperuser nobypassrls password '${password}'`,

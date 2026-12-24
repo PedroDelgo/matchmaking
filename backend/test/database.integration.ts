@@ -111,19 +111,23 @@ test("compiled HTTP service verifies JWKS and commits results/corrections with t
     .sign(keys.privateKey);
   const t = fixture(),
     id = await seed(pool, owner, t);
-  const child = spawn(process.execPath, ["backend/dist/server.mjs"], {
-    env: {
-      ...process.env,
-      DATABASE_URL: process.env.MATCHMAKING_COMMAND_TEST_URL,
-      SUPABASE_AUTH_URL: issuer,
-      PORT: "0",
-      NODE_ENV: "development",
-      CORS_ORIGINS:
-        "http://localhost:8081,http://127.0.0.1:8081,http://192.168.1.20:8081",
+  const child = spawn(
+    process.execPath,
+    [process.env.MM_TEST_BUNDLE ?? "backend/dist/server.mjs"],
+    {
+      env: {
+        ...process.env,
+        DATABASE_URL: process.env.MATCHMAKING_COMMAND_TEST_URL,
+        SUPABASE_AUTH_URL: issuer,
+        PORT: "0",
+        NODE_ENV: "development",
+        CORS_ORIGINS:
+          "http://localhost:8081,http://127.0.0.1:8081,http://192.168.1.20:8081",
+      },
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
     },
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  );
   let diagnostics = "";
   child.stderr.on("data", (data) => {
     diagnostics += String(data);

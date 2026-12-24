@@ -25,56 +25,63 @@ import { TournamentOriginFilter } from "../components/TournamentFilters";
 import { useDisplayIdentity } from "../hooks/useDisplayIdentity";
 
 function HomeCounters({
+  scope,
   total,
   ongoing,
   finished,
   wide,
 }: {
+  scope: string;
   total: number;
   ongoing: number;
   finished: number;
   wide: boolean;
 }) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-        paddingVertical: 24,
-        marginBottom: 24,
-      }}
-    >
-      {[
-        { n: total, label: "Campeonatos", icon: "trophy-outline" as const },
-        { n: ongoing, label: "Em andamento", icon: "flash-outline" as const },
-        {
-          n: finished,
-          label: "Concluídos",
-          icon: "checkmark-circle-outline" as const,
-        },
-      ].map((stat, i) => (
-        <View
-          key={stat.label}
-          style={{
-            flex: 1,
-            flexDirection: wide ? "row" : "column",
-            alignItems: wide ? "center" : "flex-start",
-            gap: wide ? 14 : 6,
-            paddingLeft: i ? (wide ? 32 : 16) : 0,
-            borderLeftWidth: i ? 1 : 0,
-            borderLeftColor: colors.border,
-          }}
-        >
-          {wide && <Icon name={stat.icon} size={24} color={colors.muted} />}
-          <Text variant="title" style={{ fontSize: 34, lineHeight: 38 }}>
-            {String(stat.n).padStart(2, "0")}
-          </Text>
-          <Text variant="caption" color={colors.muted}>
-            {stat.label}
-          </Text>
-        </View>
-      ))}
+    <View testID="home-counters">
+      <Text variant="caption" color={colors.muted}>
+        {scope}
+      </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+          paddingVertical: 24,
+          marginBottom: 24,
+        }}
+      >
+        {[
+          { n: total, label: "Campeonatos", icon: "trophy-outline" as const },
+          { n: ongoing, label: "Em andamento", icon: "flash-outline" as const },
+          {
+            n: finished,
+            label: "Concluídos",
+            icon: "checkmark-circle-outline" as const,
+          },
+        ].map((stat, i) => (
+          <View
+            key={stat.label}
+            style={{
+              flex: 1,
+              flexDirection: wide ? "row" : "column",
+              alignItems: wide ? "center" : "flex-start",
+              gap: wide ? 14 : 6,
+              paddingLeft: i ? (wide ? 32 : 16) : 0,
+              borderLeftWidth: i ? 1 : 0,
+              borderLeftColor: colors.border,
+            }}
+          >
+            {wide && <Icon name={stat.icon} size={24} color={colors.muted} />}
+            <Text variant="title" style={{ fontSize: 34, lineHeight: 38 }}>
+              {String(stat.n).padStart(2, "0")}
+            </Text>
+            <Text variant="caption" color={colors.muted}>
+              {stat.label}
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -317,12 +324,22 @@ export function HomeScreen() {
     total === 0 &&
     auth.status !== "initializing" &&
     (remote.client ? remote.status === "success" : !auth.session);
-  const ongoing = [...tournaments, ...remote.items].filter(
-      (t) => t.status === "active",
-    ).length,
-    finished = [...tournaments, ...remote.items].filter(
-      (t) => t.status === "completed",
-    ).length;
+  const loaded = [...local, ...cloud];
+  const scope =
+    source === "local" || (!auth.session && source === "all")
+      ? "Neste dispositivo"
+      : source === "cloud"
+        ? "Na nuvem"
+        : "Dispositivo e conta";
+  const partial =
+    source !== "local" &&
+    auth.session &&
+    (!remote.client || remote.nextCursor || remote.status !== "success");
+  const counterScope = partial
+    ? scope + " · Somente campeonatos carregados"
+    : scope + " · Campeonatos carregados";
+  const ongoing = loaded.filter((t) => t.status === "active").length,
+    finished = loaded.filter((t) => t.status === "completed").length;
   return (
     <Shell
       storageLabel={
@@ -493,9 +510,10 @@ export function HomeScreen() {
           </View>
         )}
       </Motion>
-      {firstAccess && (
+      {firstAccess && (source !== "cloud" || remote.client) && (
         <HomeCounters
-          total={total}
+          scope={counterScope}
+          total={loaded.length}
           ongoing={ongoing}
           finished={finished}
           wide={wide}
@@ -610,9 +628,10 @@ export function HomeScreen() {
           </View>
         )}
       </View>
-      {!firstAccess && total > 0 && (
+      {!firstAccess && loaded.length > 0 && (
         <HomeCounters
-          total={total}
+          scope={counterScope}
+          total={loaded.length}
           ongoing={ongoing}
           finished={finished}
           wide={wide}

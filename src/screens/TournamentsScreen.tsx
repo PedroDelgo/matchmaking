@@ -79,6 +79,11 @@ export function TournamentsScreen() {
             style={{ marginBottom: 16 }}
           >
             {count} campeonato{count === 1 ? "" : "s"}
+            {source !== "local" &&
+            (remote.nextCursor ||
+              (remote.client && remote.status !== "success"))
+              ? " · nos resultados carregados"
+              : ""}
           </Text>
           <TournamentGrid compact tournaments={list} summaries={cloud} />
         </>

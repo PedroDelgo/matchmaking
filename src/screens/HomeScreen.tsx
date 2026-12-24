@@ -316,7 +316,7 @@ export function HomeScreen() {
   const firstAccess =
     total === 0 &&
     auth.status !== "initializing" &&
-    (!remote.client || remote.status === "success");
+    (remote.client ? remote.status === "success" : !auth.session);
   const ongoing = [...tournaments, ...remote.items].filter(
       (t) => t.status === "active",
     ).length,
@@ -525,7 +525,9 @@ export function HomeScreen() {
           <View style={{ marginBottom: 16 }}>
             <TournamentOriginFilter value={source} onChange={setSource} />
           </View>
-          {source !== "local" ? <CloudListNotice compact /> : null}
+          {source !== "local" ? (
+            <CloudListNotice compact onLocal={() => setSource("local")} />
+          ) : null}
           {featured && local.length + cloud.length === 1 ? (
             <Text variant="caption" color={colors.muted}>
               O campeonato deste filtro está em destaque acima.

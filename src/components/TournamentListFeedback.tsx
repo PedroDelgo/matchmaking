@@ -24,6 +24,7 @@ export function TournamentListFeedback({
     // CloudListNotice owns the loading/error state and retry, including when
     // old items remain visible. Do not pair it with a contradictory empty state.
     if (remote.client && remote.status !== "success") return null;
+    if (auth.session && !remote.client) return null;
     if (source === "cloud" && !remote.client)
       return (
         <EmptyState

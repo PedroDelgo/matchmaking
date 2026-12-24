@@ -2,10 +2,30 @@ import React from "react";
 import { View } from "react-native";
 import { Button, Notice, Text } from "./ui";
 import { useRemoteTournaments } from "../features/tournaments/remote/RemoteProvider";
+import { useAuth } from "../features/auth/AuthProvider";
 import { router } from "expo-router";
-export function CloudListNotice({ compact = false }: { compact?: boolean }) {
+export function CloudListNotice({
+  compact = false,
+  onLocal,
+}: {
+  compact?: boolean;
+  onLocal?: () => void;
+}) {
   const remote = useRemoteTournaments();
-  if (!remote.client) return null;
+  const auth = useAuth();
+  if (!remote.client)
+    return auth.session && auth.status !== "initializing" ? (
+      <View style={{ gap: 8, marginBottom: 16 }}>
+        <Notice message="Campeonatos na nuvem indisponíveis nesta versão. Os dados deste dispositivo continuam disponíveis." />
+        {onLocal && (
+          <Button
+            label="Ver neste dispositivo"
+            variant="outline"
+            onPress={onLocal}
+          />
+        )}
+      </View>
+    ) : null;
   const loading = ["loading", "refreshing"].includes(remote.status);
   const failed = !loading && remote.status !== "success";
   const inline = compact && remote.status === "success" && !remote.nextCursor;

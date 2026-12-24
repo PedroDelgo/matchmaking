@@ -5,6 +5,7 @@ import type { Tournament } from "../features/tournaments/domain/types";
 import { useRemoteTournaments } from "../features/tournaments/remote/RemoteProvider";
 import { remoteMessage } from "../features/tournaments/remote/client";
 import { Button, Text, Panel, ConfirmDialog, Notice } from "./ui";
+import { useAuth } from "../features/auth/AuthProvider";
 import { statusLabel } from "./tournament";
 
 export function ImportTournament({
@@ -13,6 +14,12 @@ export function ImportTournament({
   tournament: Tournament;
 }) {
   const { client } = useRemoteTournaments();
+  const { session } = useAuth();
+  const blocked = session?.user.is_anonymous
+    ? "Você está como convidado. Salvar uma cópia exige uma conta recuperável."
+    : session && !client
+      ? "Campeonatos na nuvem indisponíveis nesta versão."
+      : null;
   const [review, setReview] = useState(false),
     [newCopy, setNewCopy] = useState(false),
     [changed, setChanged] = useState(false),
@@ -21,7 +28,7 @@ export function ImportTournament({
     [remoteId, setRemoteId] = useState("");
   const submitting = useRef(false);
   const confirm = async () => {
-    if (submitting.current || !client) return;
+    if (submitting.current || !client || blocked) return;
     submitting.current = true;
     setBusy(true);
     setReview(false);
@@ -47,6 +54,16 @@ export function ImportTournament({
   const champion = t.participants.find(
     (p) => p.id === t.championId,
   )?.displayName;
+  if (blocked)
+    return (
+      <Panel style={{ gap: 8, marginBottom: 24 }}>
+        <Text variant="heading">Salvar uma cópia na nuvem</Text>
+        <Notice message={blocked} />
+        <Text>
+          O original continua neste dispositivo. Você pode seguir jogando aqui.
+        </Text>
+      </Panel>
+    );
   return (
     <Panel style={{ gap: 12, marginBottom: 24 }}>
       <Text variant="label">Compartilhar pela conta</Text>

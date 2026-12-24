@@ -60,7 +60,9 @@ export function TournamentsScreen() {
         />
         <TournamentStatusFilter value={filter} onChange={setFilter} />
       </View>
-      {source !== "local" ? <CloudListNotice /> : null}
+      {source !== "local" ? (
+        <CloudListNotice onLocal={() => setSource("local")} />
+      ) : null}
       {count ? (
         <>
           <Text

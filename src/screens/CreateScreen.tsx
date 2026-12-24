@@ -21,7 +21,7 @@ import { colors, fonts } from "../theme/tokens";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
 import { useRemoteTournaments } from "../features/tournaments/remote/RemoteProvider";
 import { useAuth } from "../features/auth/AuthProvider";
-import { getTournamentApiUrl } from "../features/tournaments/remote/client";
+
 import { localStorageAdapter } from "../store/storage";
 
 export function CreateScreen() {
@@ -57,6 +57,7 @@ export function CreateScreen() {
     };
   }, []);
   const choose = (value: string) => {
+    setError("");
     setDestination(value);
     void Promise.resolve(
       localStorageAdapter.setItem("matchmaking-create-destination-v1", value),
@@ -119,6 +120,13 @@ export function CreateScreen() {
       update({ step: Math.min(2, draft.step + 1) });
     }
   };
+  const cloudBlock = auth.session?.user.is_anonymous
+    ? "Você está como convidado. Para criar na nuvem é preciso uma conta recuperável. Você pode criar neste dispositivo sem sair."
+    : !auth.session
+      ? "Entre para criar na sua conta. O rascunho fica neste dispositivo."
+      : !client
+        ? "Campeonatos na nuvem indisponíveis nesta versão. O rascunho continua neste dispositivo."
+        : null;
   const submit = async () => {
     if (submitting.current) return;
     const e = validate();
@@ -128,18 +136,8 @@ export function CreateScreen() {
       update({ step: 0 });
       return;
     }
-    if (destination === "cloud" && !client) {
-      setError(
-        getTournamentApiUrl()
-          ? "Entre na sua conta para continuar. Seu rascunho está salvo."
-          : "A API de campeonatos ainda não foi configurada. Seu rascunho está salvo.",
-      );
-      return;
-    }
-    if (destination === "cloud" && auth.session?.user.is_anonymous) {
-      setError(
-        "Criar na nuvem exige uma conta recuperável. Sua sessão de convidado serve para entrar nos campeonatos; você pode criar neste dispositivo sem sair.",
-      );
+    if (destination === "cloud" && cloudBlock) {
+      setError(cloudBlock);
       return;
     }
     submitting.current = true;
@@ -430,7 +428,8 @@ export function CreateScreen() {
                   message={
                     destination === "local"
                       ? "O campeonato será salvo neste dispositivo. Sem login e disponível offline."
-                      : "O campeonato será salvo no servidor da sua conta e poderá ser aberto em outras sessões. A criação depende de confirmação online."
+                      : (cloudBlock ??
+                        "O campeonato será salvo no servidor da sua conta e poderá ser aberto em outras sessões. A criação depende de confirmação online.")
                   }
                 />
                 {destination === "cloud" && !auth.session ? (
@@ -440,7 +439,7 @@ export function CreateScreen() {
                     onPress={() => router.push("/auth/sign-in?returnTo=create")}
                   />
                 ) : null}
-                {destination === "cloud" && auth.session ? (
+                {destination === "cloud" && auth.session && !cloudBlock ? (
                   <Text variant="caption">
                     Conta: {auth.profile?.nickname ?? "Sua conta"}
                   </Text>
@@ -495,6 +494,12 @@ export function CreateScreen() {
             />
             {draft.step < 2 ? (
               <Button label="Continuar" icon="arrow-forward" onPress={next} />
+            ) : destination === "cloud" && cloudBlock ? (
+              <Button
+                label="Continuar neste dispositivo"
+                variant="outline"
+                onPress={() => choose("local")}
+              />
             ) : (
               <Button
                 label="Criar campeonato"

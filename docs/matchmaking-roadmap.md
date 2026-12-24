@@ -1,6 +1,6 @@
 # Matchmaking | Roadmap de produto
 
-**Próxima decisão de Pedro** — revisar em conjunto a [MM-010](mm-010-create-save-resume.md). Publicação pendente de autorização.
+**Próxima decisão de Pedro** — revisar o percurso de [pontos corridos no dispositivo](mm-011-round-robin-local.md). Publicação pendente de autorização.
 
 ## Base recuperada
 
@@ -20,7 +20,8 @@ A branch `feat/product-experience-phase5-2` encerrou a 5.2 em `cea4ec9`, 11 comm
 | MM-007A · P2    | MM-007 e pesquisa Refero                                         | Codex e Pedro | Segundo confronto e quarta linha acima da barra antes de rolar em 320 px, mantendo 390 px                  | [Correção](mm-007a-mobile-overlap.md) aprovada por Pedro e publicada em b34105d.                                                                     |
 | MM-008 · P1     | MM-007A                                                          | Codex         | [Conciliar UX01 a UX13 e limites web](mm-008-phase5-closeout.md)                                           | Publicado em f5b4fd3. Na data do fechamento, seis itens verificados, quatro parciais e três pendentes.                                               |
 | MM-009 · P1     | MM-008 e pesquisa Refero                                         | Codex e Pedro | UX09 no login web. Focar o primeiro campo inválido mantendo a descrição do erro                            | [Aprovado](mm-009-login-error-focus.md) e publicado em 2a0a168.                                                                                      |
-| MM-010 · P1     | MM-009 e pesquisa Refero                                         | Codex e Pedro | Criar, salvar e retomar com origem explícita, revisão de regras, alternativa local e contagens delimitadas | [Validado em simulação web](mm-010-create-save-resume.md). Aguarda revisão visual do bloco.                                                          |
+| MM-010 · P1     | MM-009 e pesquisa Refero                                         | Codex e Pedro | Criar, salvar e retomar com origem explícita, revisão de regras, alternativa local e contagens delimitadas | [Aprovado e publicado](mm-010-create-save-resume.md) em c863557.                                                                                     |
+| MM-011 · P1     | MM-010 e pesquisa Refero                                         | Codex e Pedro | Pontos corridos em 4/8 vagas, resultados, retomada e decisão do campeão sem envio à conta                  | [Verificado em simulação web](mm-011-round-robin-local.md). Aguarda revisão do bloco.                                                                |
 
 ## Backlog
 

@@ -77,6 +77,10 @@ O simulador exige macOS e Xcode. No Windows, use `npm.cmd start` e um iPhone com
 
 ## Como testar uma disputa
 
+Para [pontos corridos](docs/mm-011-round-robin-local.md), escolha 4 ou 8 vagas neste dispositivo e sorteie a sala completa. Registre os placares das 3 ou 7 rodadas. Vitória vale 3, empate 1 e derrota 0. A classificação usa pontos de liga, saldo e pontos marcados. Se a liderança continuar empatada após todos os jogos, selecione e confirme o campeão. Corrigir um placar preserva os demais jogos.
+
+### Mata-mata
+
 1. Crie um campeonato em três etapas. Mata-mata oferece 4, 8 ou 16 vagas.
 2. Adicione participantes por nome. Na nuvem, confirme o lote em “Confirmar participantes” ou ao sortear; fechar/recarregar antes da confirmação perde esse rascunho de tela. “Eu também vou jogar” vincula explicitamente o perfil local.
 3. Opcionalmente, utilize “Preencher com participantes de exemplo”, identificado como demonstração.
@@ -139,12 +143,12 @@ Também é possível definir `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` para um Chrom
 
 - Motor sem dependência de React; funções imutáveis e sorteador Fisher–Yates com RNG injetável nos testes.
 - IDs de participantes únicos, inclusive para apelidos iguais. A interface diferencia nomes repetidos pelo número do jogador.
-- Apenas inteiros seguros não negativos são aceitos como placar. Empates exigem vencedor pertencente ao confronto.
+- Apenas inteiros seguros não negativos são aceitos como placar. No mata-mata, empates exigem vencedor pertencente ao confronto.
 - Ao trocar um vencedor, apenas o caminho de partidas dependentes perde os resultados. O outro lado da chave é preservado. Manter o vencedor preserva os resultados posteriores.
-- Campeão e conclusão derivam da final; estatísticas derivam exclusivamente de partidas concluídas.
-- Ranking: vitórias decrescentes, saldo decrescente, pontos marcados decrescentes, nome em português e ID. O ranking estatístico não substitui o campeão da chave.
+- No mata-mata, campeão e conclusão derivam da final. As estatísticas usam partidas concluídas.
+- Ranking do mata-mata por vitórias decrescentes, saldo decrescente, pontos marcados decrescentes, nome em português e ID. O ranking estatístico não substitui o campeão da chave.
 - Perfil associado por `profileId`; nomes iguais em torneios diferentes não são vinculados automaticamente.
-- Persistência na chave `matchmaking-local-v1`, esquema versão 1, com hidratação explícita após montar o cliente. O rascunho também é persistido.
+- Persistência na chave `matchmaking-local-v1`, esquema versão 2 com migração da versão 1 e hidratação explícita após montar o cliente. O rascunho também é persistido.
 - Dados incompatíveis ou estruturalmente inválidos são preservados e as gravações ficam bloqueadas na sessão, com mensagem ao usuário. Nenhuma recuperação apaga o conteúdo automaticamente. Falhas de escrita também bloqueiam novas gravações até recarregar, preservando o estado na memória.
 - O store local permanece independente. Cache remoto por conta e API de comandos tratam revisões, conflitos e tentativas idempotentes sem misturar snapshots ao envelope local.
 
@@ -312,7 +316,7 @@ Corrigidos na 6A links de convite quentes/atrasados e redução de movimento do 
 
 ## Limitações e próxima etapa
 
-Identidade/perfil, campeonatos remotos, convites e sincronização funcionam com os serviços locais configurados. Notificações push e operação pública continuam pendentes. Não há backup remoto ou ambiente de produção. O cache remoto é de memória por identidade; o journal separado guarda tentativas exatas, nomes/snapshots e, durante uma aceitação pendente, a credencial do convite. Não guarda tokens de sessão e não é sincronização offline. Pontos corridos e fase de grupos continuam futuros. Limpar dados ou desinstalar pode remover campeonatos locais e metadados de retomada.
+Identidade/perfil, campeonatos remotos, convites e sincronização funcionam com os serviços locais configurados. Notificações push e operação pública continuam pendentes. Não há backup remoto ou ambiente de produção. O cache remoto é de memória por identidade; o journal separado guarda tentativas exatas, nomes/snapshots e, durante uma aceitação pendente, a credencial do convite. Não guarda tokens de sessão e não é sincronização offline. Pontos corridos funciona somente no dispositivo. Fase de grupos continua indisponível. Limpar dados ou desinstalar pode remover campeonatos locais e metadados de retomada.
 
 A matriz web local da Fase 2 usa Chromium em cinco larguras (1440, 768, 390, 375 e 320 px), com toque simulado nos projetos tablet e mobile. Safari, Firefox, aparelhos Android/iOS e leitores de tela não foram homologados nesta fase. Os relatórios distinguem testes de interface local dos testes integrados de nuvem. Viewport mobile não comprova execução nativa em aparelho.
 

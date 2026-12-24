@@ -1,3 +1,4 @@
+import { schedule, leagueResult, standings } from "./league";
 import type {
   Tournament,
   CreateTournamentInput,
@@ -114,6 +115,13 @@ export function startTournament(
     t.participants.map((p) => p.id),
     random,
   );
+  if (t.format === "league")
+    return {
+      ...next,
+      ...schedule(next.drawOrder, t.id),
+      startedAt: new Date().toISOString(),
+      status: "active",
+    };
   next.rounds = [];
   next.matches = [];
   const count = Math.log2(t.capacity);
@@ -189,6 +197,11 @@ export function recordResult(
     throw new Error("Realize o sorteio antes de registrar resultados.");
   if (![score1, score2].every((s) => Number.isSafeInteger(s) && s >= 0))
     throw new Error("Use placares inteiros não negativos.");
+  if (t.format === "league") {
+    if (tieBreakWinnerId !== undefined)
+      throw new Error("Empates valem um ponto.");
+    return leagueResult(t, id, score1, score2, new Date().toISOString());
+  }
   const original = t.matches.find((m) => m.id === id);
   if (!original) throw new Error("Partida não encontrada.");
   if (!original.participant1Id || !original.participant2Id)
@@ -233,6 +246,7 @@ export function recordResult(
   return next;
 }
 export function getRanking(t: Tournament): RankingEntry[] {
+  if (t.format === "league") return standings(t);
   const entries = new Map(
     t.participants.map((p) => [
       p.id,

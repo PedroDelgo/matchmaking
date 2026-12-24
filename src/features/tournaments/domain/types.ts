@@ -27,6 +27,8 @@ export interface Round {
   status: "waiting" | "active" | "completed";
 }
 export interface Tournament {
+  format?: "league";
+  decision?: { participantId: string; at: string };
   id: string;
   name: string;
   modality: string;

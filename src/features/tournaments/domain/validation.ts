@@ -1,3 +1,4 @@
+import { validLeague } from "../engine/league";
 import type { Tournament } from "./types";
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -32,6 +33,8 @@ export function validateTournament(t: unknown): t is Tournament {
       return false;
     ids.add(p.id);
   }
+  if (t.format === "league") return validLeague(t as unknown as Tournament);
+  if (t.format !== undefined || t.decision !== undefined) return false;
   if (
     t.status !== "draft" &&
     (t.matches.length !== Number(t.capacity) - 1 ||

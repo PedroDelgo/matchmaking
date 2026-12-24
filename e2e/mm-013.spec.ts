@@ -148,15 +148,25 @@ for (const other of [false, true])
       await btn("Confirmar mata-mata").evaluate((el) =>
         el.scrollIntoView({ block: "center" }),
       );
+      await check(btn("Confirmar mata-mata"), "cruzamento");
       await shot("classificados");
       await click("Confirmar mata-mata");
       await shot("chave");
       for (let i = 0; i < n / 2 - 1; i++) await score(true);
-      await expect(page.getByText(/^Campeão ·/)).toBeVisible();
+      await expect(page.getByTestId("cup-podium")).toBeVisible();
       await page.reload();
-      await expect(page.getByText(/^Campeão ·/)).toBeVisible();
+      await expect(page.getByTestId("cup-podium")).toBeVisible();
+      await check(
+        page.getByRole("button", { name: /^Corrigir / }).first(),
+        "final",
+      );
+      await check(btn("Ver sala"), "fim");
+      await check(btn("Histórico"), "histórico");
       await shot("campeao");
       const final = await data();
+      await expect(page.getByTestId("cup-podium")).toContainText(
+        final.participants.find((p) => p.id === final.championId)!.displayName,
+      );
       expect(final.championId).toBe(final.matches.at(-1)?.winnerId);
       expect(final.matches).toHaveLength(2 * n - 1);
       await click("Grupos");

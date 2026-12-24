@@ -30,8 +30,8 @@ A [validação local](../src/store/localCup.ts) verifica grupos, sorteio, classi
 
 | Largura | Base de Continuar | Base do segundo jogo inicial | Base de Ver sala após rolar | Topo da barra |
 | ------- | ----------------- | ---------------------------- | --------------------------- | ------------- |
-| 320     | 627               | 622                          | 427                         | 654           |
-| 390     | 627               | 622                          | 531                         | 758           |
+| 320     | 627               | 637                          | 427                         | 654           |
+| 390     | 627               | 637                          | 531                         | 758           |
 
 Medidas em px. Na primeira versão em 320, a barra cobria parte da ação e do segundo confronto. A redução dos espaços preservou alvos de pelo menos 44 px nas medições. Capturas em `.artifacts/mm013/verified/results`. Doze PNGs fictícios salvos na Library, seis estados em cada largura prioritária.
 
@@ -44,3 +44,11 @@ A [tela da Copa](../src/screens/CupScreen.tsx) usa os componentes Arena Compacta
 - `2d4c19d` preservação de legados e validação adicional
 - `71734bb` jornada web integrada
 - `8886951` homologação Playwright
+
+## Acabamento da Copa
+
+Os títulos de competição e de etapa usam Barlow Condensed. O painel destaca o campeão, o placar da final, o total de partidas concluídas e as vitórias na fase eliminatória. Os grafismos de ChampionGraphics só recebem movimento na conquista do título com preferência de movimento normal. A recarga mostra o painel estático.
+
+A nova verificação do arquivo e2e/mm-013.spec.ts passou nos 15 cenários nas cinco larguras, incluindo confirmação dos cruzamentos e nome do campeão após recarga. Em 320 px, o segundo jogo terminou em 637 px e os botões Histórico e Ver sala terminaram em 612 ou 633 px, conforme a capacidade, acima da barra em 654 px. Em 390 px, os botões terminaram em 612 px e a barra começou em 758 px. Em 1440 px o limite considerado foi a altura da janela. A confirmação foi medida após rolar até a revisão.
+
+Seis testes Jest dirigidos passaram. TypeScript, ESLint, Prettier e diff verificados. Capturas atualizadas dos cinco estados afetados em 320, 390 e 1440 px em `.artifacts/mm013/polish/results`. As imagens anteriores registram a primeira revisão.

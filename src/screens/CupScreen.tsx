@@ -1,3 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
+import { ChampionGraphics } from "../components/ChampionGraphics";
+import { useMotionPreference } from "../hooks/useReducedMotion";
+import { colors, fonts } from "../theme/tokens";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -24,8 +28,16 @@ import {
 } from "../features/tournaments/engine/cup";
 
 const row = { flexDirection: "row", alignItems: "center", gap: 6 } as const;
+const chapter = {
+  fontFamily: fonts.display,
+  fontSize: 20,
+  lineHeight: 22,
+  textTransform: "uppercase",
+} as const;
 const letters = "ABCD";
 export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
+  const { ready: motionReady, reduced } = useMotionPreference();
+  const [celebrate, setCelebrate] = useState(false);
   const c = t.cup!,
     groups = c.groups,
     b = c.bracket;
@@ -82,6 +94,12 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
   function commit(next: Cup, original = t) {
     try {
       save(original, next);
+      setCelebrate(
+        !!next.bracket?.championId &&
+          !original.championId &&
+          motionReady &&
+          !reduced,
+      );
       clear();
       if (!next.bracket) setKo(false);
     } catch (e) {
@@ -99,6 +117,7 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
       setError((e as Error).message);
     }
   }
+  const final = b?.matches[b.matches.length - 1];
   const heading = ko ? "Mata-mata" : "Grupo " + letters[index];
   const slot =
     q.options[0].length === 1 ? [q.options[0][0], ...choice] : choice;
@@ -119,11 +138,16 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
           {t.matches.filter((x) => x.status === "completed").length}/
           {2 * t.capacity - 1}
         </Text>
-        <Text variant="heading">{t.name}</Text>
+        <Text
+          accessibilityRole="header"
+          style={{ ...chapter, fontSize: 29, lineHeight: 31 }}
+        >
+          {t.name}
+        </Text>
         {error && <Notice message={error} tone="error" />}
         {m ? (
           <Panel style={{ gap: 12, padding: 14 }}>
-            <Text variant="label">
+            <Text style={chapter}>
               {heading} · {stage.rounds[m.roundIndex].label}
             </Text>
             <Text variant="heading">
@@ -195,6 +219,7 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
                   accessibilityState={{ selected: ko === !!i }}
                   onPress={() => {
                     clear();
+                    setCelebrate(false);
                     setKo(!!i);
                   }}
                 />
@@ -202,17 +227,97 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
             </View>
             {ko && b ? (
               <>
-                <Motion preset="transition">
-                  <Text variant="heading">
-                    {b.championId
-                      ? "Campeão · " + name(b.championId)
-                      : "Mata-mata confirmado"}
-                  </Text>
-                </Motion>
-                <Text>
-                  Eliminatórias · {b.matches.filter((x) => x.winnerId).length}/
-                  {b.matches.length} jogos
-                </Text>
+                {b.championId && final ? (
+                  <View
+                    testID="cup-podium"
+                    style={{
+                      backgroundColor: colors.ink,
+                      borderRadius: 14,
+                      overflow: "hidden",
+                      padding: 16,
+                      gap: 6,
+                    }}
+                  >
+                    <ChampionGraphics
+                      running={celebrate && !reduced}
+                      active={celebrate && !reduced}
+                    />
+                    <View style={row}>
+                      <Ionicons
+                        name="trophy"
+                        size={24}
+                        color={colors.primary}
+                      />
+                      <Text variant="label" color={colors.primary}>
+                        Campeão da Copa
+                      </Text>
+                    </View>
+                    <Text
+                      accessibilityRole="header"
+                      color={colors.white}
+                      style={{ ...chapter, fontSize: 44, lineHeight: 48 }}
+                    >
+                      {name(b.championId)}
+                    </Text>
+                    <View
+                      style={{
+                        borderTopWidth: 1,
+                        borderTopColor: colors.muted,
+                        paddingTop: 8,
+                        gap: 4,
+                      }}
+                    >
+                      <Text variant="label" color={colors.white}>
+                        Final
+                        {final.score1 === final.score2
+                          ? " · Desempate manual"
+                          : ""}
+                      </Text>
+                      <View style={row}>
+                        <Text color={colors.white} style={{ flex: 1 }}>
+                          {name(final.participant1Id)}
+                        </Text>
+                        <Text
+                          color={colors.white}
+                          style={{
+                            ...chapter,
+                            fontSize: 30,
+                            lineHeight: 34,
+                            maxWidth: "45%",
+                          }}
+                        >
+                          {final.score1} × {final.score2}
+                        </Text>
+                        <Text
+                          color={colors.white}
+                          style={{ flex: 1, textAlign: "right" }}
+                        >
+                          {name(final.participant2Id)}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text variant="caption" color={colors.white}>
+                      {t.matches.filter((x) => x.status === "completed").length}{" "}
+                      de {2 * t.capacity - 1} jogos ·{" "}
+                      {
+                        b.matches.filter((x) => x.winnerId === b.championId)
+                          .length
+                      }{" "}
+                      vitórias no mata-mata
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <Motion preset="transition">
+                      <Text style={chapter}>Mata-mata confirmado</Text>
+                    </Motion>
+                    <Text>
+                      Eliminatórias ·{" "}
+                      {b.matches.filter((x) => x.winnerId).length}/
+                      {b.matches.length} jogos
+                    </Text>
+                  </>
+                )}
               </>
             ) : (
               <>
@@ -231,7 +336,7 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
                     />
                   ))}
                 </View>
-                <Text variant="label">
+                <Text style={chapter}>
                   {heading} ·{" "}
                   {q.places
                     ? "Classificados definidos"
@@ -317,7 +422,7 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
                 )}
                 {ready && !b && (
                   <Panel style={{ gap: 10, padding: 12 }}>
-                    <Text variant="heading">Classificados · Revisão</Text>
+                    <Text style={chapter}>Classificados · Revisão</Text>
                     {order.map((id, i) =>
                       i % 2 ? null : (
                         <Text key={i}>
@@ -357,7 +462,7 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
                 )}
               </>
             )}
-            <Text variant="label">
+            <Text style={chapter}>
               {heading} · {stage.rounds[active].label}
             </Text>
             <View style={row}>
@@ -386,6 +491,7 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
                   }
                   style={{ ...row, padding: 7, minHeight: 49 }}
                   onPress={() => {
+                    setCelebrate(false);
                     setEdit(v.id);
                     A(String(v.score1 ?? ""));
                     D(String(v.score2 ?? ""));
@@ -422,20 +528,26 @@ export function CupScreen({ t, game }: { t: Tournament; game?: string }) {
                   ))}
               </Panel>
             )}
-            {
+            <View style={{ ...row, marginTop: ko ? 0 : 14 }}>
               <Button
+                style={{ flex: 1.4, paddingHorizontal: 2 }}
                 label={
                   details
                     ? "Ocultar detalhes"
                     : ko
-                      ? "Histórico do mata-mata"
-                      : "Estatísticas do grupo"
+                      ? "Histórico"
+                      : "Estatísticas"
                 }
                 variant="outline"
                 onPress={() => setDetails(!details)}
               />
-            }
-            <Button label="Ver sala" variant="outline" onPress={lobby} />
+              <Button
+                style={{ flex: 1, paddingHorizontal: 2 }}
+                label="Ver sala"
+                variant="outline"
+                onPress={lobby}
+              />
+            </View>
           </>
         )}
       </View>

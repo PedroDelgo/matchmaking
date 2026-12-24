@@ -40,6 +40,10 @@ export function TournamentCard({
   compact?: boolean;
 }) {
   const t = (tournament ?? summary)!;
+  const games =
+    tournament?.format === "league"
+      ? tournament.matches.length
+      : t.capacity - 1;
   const done = tournament
     ? tournament.matches.filter((m) => m.status === "completed").length
     : summary!.completedMatches;
@@ -127,7 +131,8 @@ export function TournamentCard({
         color={colors.muted}
         style={{ marginTop: tokens.spacing.xs }}
       >
-        {t.modality} · Mata-mata
+        {t.modality} ·{" "}
+        {tournament?.format === "league" ? "Pontos corridos" : "Mata-mata"}
       </Text>
       <Text
         variant="caption"
@@ -147,9 +152,7 @@ export function TournamentCard({
           </Text>
         </View>
         <Text variant="caption">
-          {t.status === "draft"
-            ? "Sala aberta"
-            : `${done}/${t.capacity - 1} jogos`}
+          {t.status === "draft" ? "Sala aberta" : `${done}/${games} jogos`}
         </Text>
       </View>
       <Progress
@@ -159,9 +162,7 @@ export function TournamentCard({
             : "Progresso do campeonato"
         }
         color={t.status === "completed" ? colors.ink : colors.primary}
-        value={
-          t.status === "draft" ? count / t.capacity : done / (t.capacity - 1)
-        }
+        value={t.status === "draft" ? count / t.capacity : done / games}
       />
       <View
         style={[s.cardBottom, compact && { marginTop: 12, paddingTop: 10 }]}
@@ -173,7 +174,9 @@ export function TournamentCard({
               : (nextNames ??
                 (t.status === "draft"
                   ? "Vamos reunir a galera?"
-                  : "Acompanhe a disputa"))}
+                  : tournament?.format === "league"
+                    ? "Decidir campeão"
+                    : "Acompanhe a disputa"))}
           </Text>
           <Text
             variant="label"

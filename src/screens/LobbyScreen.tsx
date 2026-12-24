@@ -181,7 +181,7 @@ export function LobbyScreen() {
     try {
       await checkpoint(true);
       if (!drawingRef.current) return;
-      if (ready && reduced) finishDrawing();
+      if (t.format === "league" || (ready && reduced)) finishDrawing();
       else {
         // Prepare the destination behind the presentation. The route is not
         // focused until completion, so its focus-based data retention waits.
@@ -203,7 +203,8 @@ export function LobbyScreen() {
       {dense ? (
         <View style={{ gap: 2 }}>
           <Text variant="label" color={colors.primaryDark}>
-            {t.modality} / Mata-mata
+            {t.modality} /{" "}
+            {t.format === "league" ? "Pontos corridos" : "Mata-mata"}
           </Text>
           <Text
             variant="title"
@@ -608,14 +609,25 @@ export function LobbyScreen() {
                     ? "Sorteie os confrontos para começar."
                     : "Aguarde o sorteio do organizador."
                   : "Complete a sala e deixe o sorteio definir os confrontos. Daqui até o troféu, vale cada ponto."
-                : "Os confrontos já foram sorteados e estão salvos. A disputa continua no chaveamento."}
+                : t.format === "league"
+                  ? "O calendário está salvo neste dispositivo."
+                  : "Os confrontos já foram sorteados e estão salvos. A disputa continua no chaveamento."}
             </Text>
             <Text variant="caption" color={colors.muted}>
-              {Math.log2(t.capacity)} rodadas · {t.capacity - 1} partidas
+              {t.format === "league" ? t.capacity - 1 : Math.log2(t.capacity)}{" "}
+              rodadas ·{" "}
+              {t.format === "league"
+                ? (t.capacity * (t.capacity - 1)) / 2
+                : t.capacity - 1}{" "}
+              partidas
             </Text>
             <Button
               label={
-                t.status === "draft" ? "Sortear confrontos" : "Ver chaveamento"
+                t.status === "draft"
+                  ? "Sortear confrontos"
+                  : t.format === "league"
+                    ? "Ver rodadas"
+                    : "Ver chaveamento"
               }
               icon="shuffle"
               disabled={

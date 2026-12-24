@@ -27,6 +27,12 @@ export function ImportTournament({
     [error, setError] = useState(""),
     [remoteId, setRemoteId] = useState("");
   const submitting = useRef(false);
+  if (t.format === "league")
+    return (
+      <Text variant="caption">
+        Pontos corridos fica neste dispositivo. Cópia na nuvem indisponível.
+      </Text>
+    );
   const confirm = async () => {
     if (submitting.current || !client || blocked) return;
     submitting.current = true;

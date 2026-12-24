@@ -220,9 +220,17 @@ function ResumeCard({
     ? (tournament?.participants.length ?? summary!.participantCount)
     : (tournament?.matches.filter((m) => m.status === "completed").length ??
       summary!.completedMatches);
-  const total = draft ? t.capacity : t.capacity - 1;
+  const total = draft
+    ? t.capacity
+    : tournament?.format === "league"
+      ? tournament.matches.length
+      : t.capacity - 1;
   const origin = summary ? "Na nuvem" : "Neste dispositivo";
-  const action = draft ? "Retomar sala" : "Continuar disputa";
+  const action = draft
+    ? "Retomar sala"
+    : tournament?.format === "league" && !next
+      ? "Decidir campeão"
+      : "Continuar disputa";
   return (
     <InteractiveCard
       accessibilityLabel={`Abrir ${t.name}`}
@@ -272,6 +280,7 @@ function ResumeCard({
         </Text>
         <Text variant="caption" color={colors.inverseMuted}>
           {origin} · {t.modality}
+          {tournament?.format === "league" ? " · Pontos corridos" : ""}
           {summary
             ? ` · atualizado em ${new Date(summary.updatedAt).toLocaleDateString("pt-BR")}`
             : ""}

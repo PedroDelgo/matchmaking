@@ -1,6 +1,6 @@
 # Matchmaking | Roadmap de produto
 
-**Próxima decisão de Pedro** — revisar o percurso de [pontos corridos no dispositivo](mm-011-round-robin-local.md). Publicação pendente de autorização.
+**Próxima decisão de Pedro** — revisar [pontos corridos na conta](mm-012-round-robin-cloud.md). Publicação pendente de autorização.
 
 ## Base recuperada
 
@@ -21,8 +21,9 @@ A branch `feat/product-experience-phase5-2` encerrou a 5.2 em `cea4ec9`, 11 comm
 | MM-008 · P1     | MM-007A                                                          | Codex         | [Conciliar UX01 a UX13 e limites web](mm-008-phase5-closeout.md)                                           | Publicado em f5b4fd3. Na data do fechamento, seis itens verificados, quatro parciais e três pendentes.                                               |
 | MM-009 · P1     | MM-008 e pesquisa Refero                                         | Codex e Pedro | UX09 no login web. Focar o primeiro campo inválido mantendo a descrição do erro                            | [Aprovado](mm-009-login-error-focus.md) e publicado em 2a0a168.                                                                                      |
 | MM-010 · P1     | MM-009 e pesquisa Refero                                         | Codex e Pedro | Criar, salvar e retomar com origem explícita, revisão de regras, alternativa local e contagens delimitadas | [Aprovado e publicado](mm-010-create-save-resume.md) em c863557.                                                                                     |
-| MM-011 · P1     | MM-010 e pesquisa Refero                                         | Codex e Pedro | Pontos corridos em 4/8 vagas, resultados, retomada e decisão do campeão sem envio à conta                  | [Verificado em simulação web](mm-011-round-robin-local.md). Aguarda revisão do bloco.                                                                |
+| MM-011 · P1     | MM-010 e pesquisa Refero                                         | Codex e Pedro | Pontos corridos em 4/8 vagas, resultados, retomada e decisão do campeão sem envio à conta                  | [Aprovado e publicado](mm-011-round-robin-local.md) em d615189.                                                                                      |
+| MM-012 · P1     | MM-011, Refero e banco isolado                                   | Codex e Pedro | Criar e copiar liga na conta, convidar, corrigir e reconciliar título em duas sessões                      | [Validado localmente](mm-012-round-robin-cloud.md). Aguarda revisão visual.                                                                          |
 
 ## Backlog
 
-Fases 6 a 10 permanecem sem execução ou calendário. A priorização depende de decisão posterior de Pedro.
+A MM-011 e a MM-012 cobrem pontos corridos da evolução do motor. O restante das Fases 6 a 10 permanece sem calendário. A priorização depende de decisão posterior de Pedro.

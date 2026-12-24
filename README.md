@@ -14,7 +14,7 @@ A [Fase 4 — Motion System e Identidade Animada](docs/phase-4-motion-continuity
 
 A [integração Cinematic Video Intro](docs/cinematic-intro-continuity.md) substitui apenas a abertura visual da Fase 4 pelo MP4 oficial de **4 s, 1080 × 1920, 60 FPS, 708 KB, sem áudio**. Na web, o vídeo termina por evento real e revela a interface com crossfade de **500 ms**; sessão por aba, rotas, reduced motion e apresentações competitivas são preservados. Nativo conserva fallback estático, sem biblioteca de vídeo nova. Evidências, verificações e limites estão na continuidade; a Fase 5.2 permanece fora desta entrega.
 
-A [Fase 5.1 — auditoria de produto](docs/phase-5-product-experience-plan.md) registra o diagnóstico e o roadmap. A [Fase 5.2 — orientação e tarefa principal](docs/phase-5-2-product-experience-continuity.md) foi implementada sobre a intro aprovada em `7b3ac04`, na branch `feat/product-experience-phase5-2`: participantes antes da importação, Home orientada à retomada, listas com loading/erro/vazio distintos, conta/dispositivo identificados e retorno da cópia após login com nova confirmação. A intro permanece intacta por hash de 14 arquivos protegidos. Validação: **298 Jest / 44 suítes**, **65/65 casos web nas cinco larguras**, complemento de busca **5/5** e integração da intro **10/10**. A nuvem usa fixtures HTTP nesta prova; Auth/Realtime reais não foram revalidados. Commits/evidências/limites estão na continuidade. Sem push, merge na main ou deploy; Fase 5.3 ainda não iniciada.
+A [Fase 5.1 — auditoria de produto](docs/phase-5-product-experience-plan.md) registra o diagnóstico e o roadmap. A [Fase 5.2 — orientação e tarefa principal](docs/phase-5-2-product-experience-continuity.md) foi implementada sobre a intro aprovada em `7b3ac04`, na branch `feat/product-experience-phase5-2`: participantes antes da importação, Home orientada à retomada, listas com loading/erro/vazio distintos, conta/dispositivo identificados e retorno da cópia após login com nova confirmação. A intro permanece intacta por hash de 14 arquivos protegidos. Validação: **298 Jest / 44 suítes**, **65/65 casos web nas cinco larguras**, complemento de busca **5/5** e integração da intro **10/10**. A nuvem usa fixtures HTTP nesta prova; Auth/Realtime reais não foram revalidados. Commits/evidências/limites estão na continuidade. Ao concluir a 5.2, a 5.3 ainda não havia começado. Depois foram publicadas a 5.3A (`24b8c99`) e a 5.3B (`62c309b`).
 
 ## Tecnologias
 
@@ -77,7 +77,7 @@ O simulador exige macOS e Xcode. No Windows, use `npm.cmd start` e um iPhone com
 
 ## Como testar uma disputa
 
-Para [pontos corridos](docs/mm-011-round-robin-local.md), escolha 4 ou 8 vagas neste dispositivo e sorteie a sala completa. Registre os placares das 3 ou 7 rodadas. Vitória vale 3, empate 1 e derrota 0. A classificação usa pontos de liga, saldo e pontos marcados. Se a liderança continuar empatada após todos os jogos, selecione e confirme o campeão. Corrigir um placar preserva os demais jogos.
+Para [pontos corridos](docs/mm-011-round-robin-local.md), escolha 4 ou 8 vagas neste dispositivo ou [na conta com serviço compatível](docs/mm-012-round-robin-cloud.md) e sorteie a sala completa. Registre os placares das 3 ou 7 rodadas. Vitória vale 3, empate 1 e derrota 0. A classificação usa pontos de liga, saldo e pontos marcados. Se a liderança continuar empatada após todos os jogos, selecione e confirme o campeão. Corrigir um placar preserva os demais jogos.
 
 ### Mata-mata
 
@@ -316,7 +316,7 @@ Corrigidos na 6A links de convite quentes/atrasados e redução de movimento do 
 
 ## Limitações e próxima etapa
 
-Identidade/perfil, campeonatos remotos, convites e sincronização funcionam com os serviços locais configurados. Notificações push e operação pública continuam pendentes. Não há backup remoto ou ambiente de produção. O cache remoto é de memória por identidade; o journal separado guarda tentativas exatas, nomes/snapshots e, durante uma aceitação pendente, a credencial do convite. Não guarda tokens de sessão e não é sincronização offline. Pontos corridos funciona somente no dispositivo. Fase de grupos continua indisponível. Limpar dados ou desinstalar pode remover campeonatos locais e metadados de retomada.
+Identidade/perfil, campeonatos remotos, convites e sincronização funcionam com os serviços locais configurados. Notificações push e operação pública continuam pendentes. Não há backup remoto ou ambiente de produção. O cache remoto é de memória por identidade; o journal separado guarda tentativas exatas, nomes/snapshots e, durante uma aceitação pendente, a credencial do convite. Não guarda tokens de sessão e não é sincronização offline. A MM-011 publicada em `d615189` trouxe pontos corridos ao dispositivo. A MM-012 adiciona a conta mediante contrato v2 da liga e confirmação para copiar o original local. Fase de grupos continua indisponível. Limpar dados ou desinstalar pode remover campeonatos locais e metadados de retomada.
 
 A matriz web local da Fase 2 usa Chromium em cinco larguras (1440, 768, 390, 375 e 320 px), com toque simulado nos projetos tablet e mobile. Safari, Firefox, aparelhos Android/iOS e leitores de tela não foram homologados nesta fase. Os relatórios distinguem testes de interface local dos testes integrados de nuvem. Viewport mobile não comprova execução nativa em aparelho.
 

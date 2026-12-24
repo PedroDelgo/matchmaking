@@ -87,8 +87,10 @@ try {
       packages: "external",
       outfile: bundle,
     });
-    for (const mode of ["fresh", "upgrade"]) {
+    const web = process.argv[2];
+    for (const mode of web ? ["web"] : ["fresh", "upgrade"]) {
       const env: NodeJS.ProcessEnv = {
+        NODE_ENV: "test",
         PATH: process.env.PATH,
         SystemRoot: process.env.SystemRoot,
         TEMP: process.env.TEMP,
@@ -97,6 +99,9 @@ try {
           "postgres://" + role + ":" + pass + "@" + address + "/postgres",
         MM_TEST_BUNDLE: bundle,
         MM_TEST_MODE: mode,
+        MM_TEST_WEB: web,
+        PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH:
+          process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
       };
       console.log("Isolated PostgreSQL 17", mode);
       const result = spawnSync(
@@ -107,6 +112,7 @@ try {
       assert.equal(result.status, 0);
     }
   } finally {
+    assert.ok(dir.startsWith(resolve("backend", ".test-bundle-")));
     await rm(dir, { recursive: true, force: true });
   }
 } finally {

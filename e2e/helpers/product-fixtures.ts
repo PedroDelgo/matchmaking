@@ -32,6 +32,7 @@ export async function controlledAccount(
     role?: "organizer" | "viewer";
     signedIn?: boolean;
     guest?: boolean;
+    userId?: string;
     pageSize?: number;
     list?: "loading" | "error" | "success";
     cups?: Record<string, Tournament>;
@@ -40,7 +41,7 @@ export async function controlledAccount(
   const now = new Date().toISOString(),
     exp = Math.floor(Date.now() / 1000) + 3600;
   const user = {
-    id: "11111111-1111-4111-8111-111111111111",
+    id: options.userId ?? "11111111-1111-4111-8111-111111111111",
     aud: "authenticated",
     role: "authenticated",
     email: "phase52@example.test",

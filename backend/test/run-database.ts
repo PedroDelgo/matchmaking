@@ -68,32 +68,42 @@ try {
   const commandUrl = new URL(url);
   commandUrl.username = login;
   commandUrl.password = password;
-  const code = await new Promise<number>((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      [
-        "--import",
-        "tsx",
-        "--test",
-        "backend/test/database.integration.ts",
-        "backend/test/cloud.integration.ts",
-        "backend/test/invites.integration.ts",
-        "backend/test/realtime-signals.integration.ts",
-      ],
-      {
-        env: {
-          ...process.env,
-          MATCHMAKING_DATABASE_TEST_URL: url.toString(),
-          MATCHMAKING_COMMAND_TEST_URL: commandUrl.toString(),
+  if (process.env.MM_TEST_MODE === "web" && process.env.MM_TEST_WEB) {
+    const database = new Pool({ connectionString: url.toString(), max: 1 });
+    try {
+      const { verifyLeagueWeb } = await import("./league-browser");
+      await verifyLeagueWeb(database, commandUrl, process.env.MM_TEST_WEB);
+    } finally {
+      await database.end();
+    }
+  } else {
+    const code = await new Promise<number>((resolve, reject) => {
+      const child = spawn(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          "--test",
+          "backend/test/database.integration.ts",
+          "backend/test/cloud.integration.ts",
+          "backend/test/invites.integration.ts",
+          "backend/test/realtime-signals.integration.ts",
+        ],
+        {
+          env: {
+            ...process.env,
+            MATCHMAKING_DATABASE_TEST_URL: url.toString(),
+            MATCHMAKING_COMMAND_TEST_URL: commandUrl.toString(),
+          },
+          stdio: "inherit",
+          windowsHide: true,
         },
-        stdio: "inherit",
-        windowsHide: true,
-      },
-    );
-    child.on("error", reject);
-    child.on("exit", (code) => resolve(code ?? 1));
-  });
-  process.exitCode = code;
+      );
+      child.on("error", reject);
+      child.on("exit", (code) => resolve(code ?? 1));
+    });
+    process.exitCode = code;
+  }
 } finally {
   // Name is generated in this process and created above; no existing DB is reset/dropped.
   if (created) await admin.query(`drop database ${name} with (force)`);

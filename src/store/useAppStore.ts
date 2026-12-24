@@ -1,3 +1,4 @@
+import { begin, project, validCup } from "./localCup";
 import { decide } from "../features/tournaments/engine/league";
 import { validateTournament } from "../features/tournaments/domain/validation";
 import { confirmParticipants } from "../features/tournaments/engine/participants";
@@ -18,7 +19,7 @@ import {
 } from "../features/tournaments/engine/tournament";
 
 export type Draft = {
-  format?: "league";
+  format?: "league" | "cup";
   name: string;
   modality: string;
   customModality: string;
@@ -47,6 +48,7 @@ type AppState = Persisted & {
   rename: (id: string, participantId: string, name: string) => void;
   remove: (id: string, participantId: string) => void;
   fillExamples: (id: string) => void;
+  saveCup: (t: Tournament, c: NonNullable<Tournament["cup"]>) => void;
   start: (id: string) => void;
   score: (
     id: string,
@@ -73,7 +75,10 @@ export function validatePersisted(v: unknown): v is Persisted {
     return false;
   const d = v.draft;
   if (
-    (d.format !== undefined && (d.format !== "league" || d.capacity === 16)) ||
+    (d.format === "cup"
+      ? d.capacity === 4
+      : d.format !== undefined &&
+        (d.format !== "league" || d.capacity === 16)) ||
     typeof d.name !== "string" ||
     typeof d.modality !== "string" ||
     typeof d.customModality !== "string" ||
@@ -85,22 +90,32 @@ export function validatePersisted(v: unknown): v is Persisted {
     return false;
   const tournamentIds = new Set<string>();
   return v.tournaments.every((t) => {
-    if (!validateTournament(t) || tournamentIds.has(t.id)) return false;
+    if (
+      !(t?.cup !== undefined ? validCup(t) : validateTournament(t)) ||
+      tournamentIds.has(t.id)
+    )
+      return false;
     tournamentIds.add(t.id);
     return true;
   });
 }
 
-const storageVersion = 2;
+const storageVersion = 3;
 export function compatible(version: unknown, state: unknown) {
   if (!validatePersisted(state)) return false;
+  if (
+    version !== 3 &&
+    (state.draft.format === "cup" ||
+      state.tournaments.some((t) => t.cup !== undefined))
+  )
+    return false;
   if (version === 1)
     return (
       state.draft.format === undefined &&
       state.tournaments.every((t) => t.format === undefined)
     );
   return (
-    version === storageVersion &&
+    (version === 2 || version === storageVersion) &&
     "schema" in state &&
     state.schema === "local-formats"
   );
@@ -169,6 +184,10 @@ export const useAppStore = create<AppState>()(
           modality: d.modality === "Outro" ? d.customModality : d.modality,
           capacity: d.capacity,
         });
+        if (d.format === "cup") {
+          if (d.capacity === 4) throw Error("Escolha 8 ou 16 vagas");
+          t.cup = { groups: [] };
+        }
         if (d.format === "league") {
           if (d.capacity === 16) throw new Error("Escolha 4 ou 8 vagas.");
           t.format = "league";
@@ -225,9 +244,20 @@ export const useAppStore = create<AppState>()(
           }
           return next;
         }),
-      start: (id) => replace(id, (t) => startTournament(t)),
+      saveCup: (t, c) =>
+        replace(t.id, (current) => {
+          if (current !== t || !current.cup) throw Error("Reabra a Copa.");
+          const next = project(t, c);
+          if (!validCup(next)) throw Error("Copa inválida");
+          return next;
+        }),
+      start: (id) =>
+        replace(id, (t) => (t.cup ? begin(t) : startTournament(t))),
       score: (id, mid, a, b, tie) =>
-        replace(id, (t) => recordResult(t, mid, a, b, tie)),
+        replace(id, (t) => {
+          if (t.cup) throw Error("Use a tela da Copa");
+          return recordResult(t, mid, a, b, tie);
+        }),
       decideChampion: (id, pid) =>
         replace(id, (t) => decide(t, pid, new Date().toISOString())),
       deleteTournament: (id) =>
@@ -246,7 +276,7 @@ export const useAppStore = create<AppState>()(
       }),
       migrate: (state, version) => {
         if (
-          version === 1 &&
+          (version === 1 || version === 2) &&
           compatible(version, state) &&
           validatePersisted(state)
         )

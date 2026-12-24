@@ -27,6 +27,7 @@ export interface Round {
   status: "waiting" | "active" | "completed";
 }
 export interface Tournament {
+  cup?: import("../engine/cup").Cup;
   format?: "league";
   decision?: { participantId: string; at: string };
   id: string;

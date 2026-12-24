@@ -33,6 +33,12 @@ function CopyReview({ tournament: t }: { tournament: Tournament }) {
     [error, setError] = useState(""),
     [remoteId, setRemoteId] = useState("");
   const submitting = useRef(false);
+  if (t.cup)
+    return (
+      <Text>
+        Grupos + mata-mata · Somente neste dispositivo. Sem cópia na nuvem.
+      </Text>
+    );
   if (
     t.format === "league" &&
     (!client ||

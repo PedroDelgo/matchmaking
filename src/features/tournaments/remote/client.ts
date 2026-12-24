@@ -909,6 +909,11 @@ export class RemoteTournaments {
       throw new RemoteError("LEAGUE_UNAVAILABLE");
   }
   create(input: CreateTournamentInput & { format?: "league" }) {
+    if (
+      "cup" in input ||
+      (input.format !== undefined && input.format !== "league")
+    )
+      throw new RemoteError("INVALID_SNAPSHOT");
     if (input.format === "league") this.requireLeague();
     const payload = {
       commandVersion: 1,
@@ -947,6 +952,7 @@ export class RemoteTournaments {
     );
   }
   async import(t: Tournament, newCopy = false) {
+    if (t.cup) throw new RemoteError("INVALID_SNAPSHOT");
     const version = t.format === "league" ? 2 : 1;
     if (version === 2) this.requireLeague();
     let snapshot: Tournament;

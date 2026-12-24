@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Keyboard, Platform, View } from "react-native";
+import { Keyboard, Platform, type TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Shell } from "../components/Shell";
 import {
@@ -66,6 +66,27 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
   const [pending, setPending] = useState(false);
   const mounted = useRef(true);
   const submitting = useRef(false);
+  const webLogin = Platform.OS === "web" && mode === "sign-in";
+  const emailInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const passwordInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [focused, setFocused] = useState<"email" | "password" | null>(null);
+  function loginFocus(name: "email" | "password") {
+    if (!webLogin) return {};
+    return {
+      inputRef: name === "email" ? emailInput : passwordInput,
+      onFocus: () => setFocused(name),
+      onBlur: () => setFocused(null),
+      style:
+        focused === name && fieldErrors[name]
+          ? {
+              outlineWidth: 2,
+              outlineStyle: "solid" as const,
+              outlineColor: colors.primaryDark,
+              outlineOffset: 2,
+            }
+          : undefined,
+    };
+  }
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -114,7 +135,13 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     if (confirmsPassword && confirmation !== password)
       errors.confirmation = "As senhas precisam ser iguais.";
     setFieldErrors(errors);
-    if (Object.keys(errors).length) return;
+    if (Object.keys(errors).length) {
+      if (webLogin) {
+        const first = errors.email ? emailInput : passwordInput;
+        requestAnimationFrame(() => first.current?.focus());
+      }
+      return;
+    }
     submitting.current = true;
     setPending(true);
     Keyboard.dismiss();
@@ -204,6 +231,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             <>
               {hasEmail ? (
                 <Field
+                  {...loginFocus("email")}
                   label="E-mail"
                   value={email}
                   onChangeText={(value) => {
@@ -225,6 +253,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               ) : null}
               {hasPassword ? (
                 <Field
+                  {...loginFocus("password")}
                   label={recovering ? "Nova senha" : "Senha"}
                   value={password}
                   onChangeText={(value) => {

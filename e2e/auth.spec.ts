@@ -4,6 +4,7 @@ import { Client } from "pg";
 import { expect, test, type Page } from "@playwright/test";
 import { tournamentFixture } from "../tests/fixtures/tournaments";
 
+import { controlledAccount } from "./helpers/product-fixtures";
 const apiUrl = "http://127.0.0.1:54321";
 const mailUrl = "http://127.0.0.1:54324";
 const publicKey = process.env.MATCHMAKING_AUTH_PUBLIC_KEY;
@@ -425,4 +426,85 @@ test.describe("Supabase Auth real no navegador", () => {
       await cleanup(resources);
     }
   });
+});
+
+// Only empty or synthetic invalid fields are captured, before any credentials.
+test("UX09 foco do login e correção local", async ({ page }, info) => {
+  const state = await controlledAccount(page);
+  await page.goto("/auth/sign-in");
+  const email = page.getByLabel("E-mail", { exact: true }),
+    password = page.getByLabel("Senha", { exact: true }),
+    login = page.getByRole("button", { name: "Entrar", exact: true });
+  const check = async (name: string, field: typeof email) => {
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveCSS("outline-style", "solid");
+    await expect(field).toHaveCSS("outline-width", "2px");
+    await page.screenshot({ path: info.outputPath(name + ".png") });
+    const focus = await page.evaluate(
+      () =>
+        document.activeElement?.getAttribute("aria-label") ||
+        document.activeElement?.textContent?.slice(0, 15),
+    );
+    const box = (await field.boundingBox())!;
+    console.log(info.project.name, name, focus, box.y, box.y + box.height);
+
+    await expect(field).toBeInViewport({ ratio: 1 });
+    expect(state.writes).not.toContain("/auth/v1/token");
+  };
+  await email.fill("invalido");
+  await login.click();
+  await expect(email).toHaveAccessibleDescription("Informe um e-mail válido.");
+  await expect(password).toHaveAccessibleDescription("Digite sua senha.");
+  await check("email", email);
+  await expect(email).toHaveValue("invalido");
+  await email.fill("teste@example.test");
+  await page.keyboard.press("Tab");
+  await expect(password).toBeFocused();
+  await login.focus();
+  await page.keyboard.press("Enter");
+  await check("senha", password);
+  await expect(email).toHaveValue("teste@example.test");
+  await expect(email).toHaveAttribute("aria-invalid", "false");
+  await email.fill("invalido");
+  await password.fill("fixture-password");
+  await password.press("Enter");
+  await expect(email).toBeFocused();
+  await expect(password).toHaveValue("fixture-password");
+  expect(state.writes).not.toContain("/auth/v1/token");
+  await email.fill("teste@example.test");
+  await password.press("Enter");
+  await expect(page).toHaveURL(/\/profile$/);
+  expect(state.writes.filter((p) => p === "/auth/v1/token")).toHaveLength(1);
+});
+
+test("UX09 credenciais recusadas mantêm mensagem genérica", async ({
+  page,
+}) => {
+  await controlledAccount(page);
+  await page.route("**/auth/v1/token**", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 400,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "X-Supabase-Api-Version": "2024-01-01",
+          },
+          json: {
+            code: "invalid_credentials",
+            error_code: "invalid_credentials",
+            message: "Invalid login credentials",
+          },
+        })
+      : route.fallback(),
+  );
+  await page.goto("/auth/sign-in");
+  await page.getByLabel("E-mail", { exact: true }).fill("teste@example.test");
+  await page.getByLabel("Senha", { exact: true }).fill("fixture-password");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(
+    page.getByText("E-mail ou senha incorretos.", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(0);
 });

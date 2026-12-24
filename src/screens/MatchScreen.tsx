@@ -1,3 +1,4 @@
+import { LeagueScreen } from "./LeagueScreen";
 import React, { useCallback, useRef, useState } from "react";
 import { View, TextInput, useWindowDimensions, Keyboard } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -125,6 +126,8 @@ export function MatchScreen() {
         )}
       </Shell>
     );
+  if (!source.cloud && t.format === "league")
+    return <LeagueScreen key={t.id} t={t} game={id} />;
   return (
     <MatchContent
       key={`${source.cloud ? source.client?.userId : "local"}:${source.id}:${id}`}

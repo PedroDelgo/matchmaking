@@ -1,3 +1,4 @@
+import { LeagueScreen } from "./LeagueScreen";
 import React, { useState } from "react";
 import { View, ScrollView, Pressable, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
@@ -43,6 +44,8 @@ export function StatsScreen() {
         )}
       </Shell>
     );
+  if (!source.cloud && t.format === "league")
+    return <LeagueScreen key={t.id} t={t} table />;
   const stats = getTournamentStats(t),
     ranking = getRanking(t),
     player = ranking.find((p) => p.participantId === selected);

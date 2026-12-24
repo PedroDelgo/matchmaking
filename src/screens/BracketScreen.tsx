@@ -1,3 +1,4 @@
+import { LeagueScreen } from "./LeagueScreen";
 import React, { useState } from "react";
 import { View, ScrollView, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -222,6 +223,8 @@ export function BracketScreen() {
       </Shell>
     );
 
+  if (!source.cloud && t.format === "league")
+    return <LeagueScreen key={t.id} t={t} />;
   const activeRound = t.rounds.findIndex((r) => r.status === "active");
   const defaultRound =
     activeRound >= 0 ? activeRound : Math.max(0, t.rounds.length - 1);

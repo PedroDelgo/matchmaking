@@ -315,7 +315,10 @@ export function getTournamentStats(t: Tournament) {
   const completed = t.matches.filter((m) => m.status === "completed");
   return {
     players: t.participants.length,
-    expected: t.capacity - 1,
+    expected:
+      t.format === "league"
+        ? (t.capacity * (t.capacity - 1)) / 2
+        : t.capacity - 1,
     completed: completed.length,
     totalPoints: completed.reduce(
       (s, m) => s + (m.score1 ?? 0) + (m.score2 ?? 0),

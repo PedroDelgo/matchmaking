@@ -47,7 +47,8 @@ function parseOperation(input: unknown) {
     if (
       ![4, 8, 16].includes(Number(p.capacity)) ||
       typeof p.capacity !== "number" ||
-      p.format !== "single_elimination"
+      (p.format !== "single_elimination" &&
+        !(p.format === "round_robin" && p.capacity !== 16))
     )
       throw new CommandError(400, "INVALID_FORMAT");
     return {
@@ -58,17 +59,17 @@ function parseOperation(input: unknown) {
         name: parseName(p.name),
         modality: parseName(p.modality),
         capacity: p.capacity as TournamentCapacity,
-        format: "single_elimination" as const,
+        format: p.format as "round_robin" | "single_elimination",
       },
     };
   }
   if (c.type === "import_tournament") {
     exact(p, ["installationId", "importId", "snapshotVersion", "snapshot"]);
-    if (p.snapshotVersion !== 1)
+    if (p.snapshotVersion !== 1 && p.snapshotVersion !== 2)
       throw new CommandError(400, "UNSUPPORTED_SNAPSHOT_VERSION");
     let snapshot: Tournament;
     try {
-      snapshot = parseImportSnapshot(p.snapshot);
+      snapshot = parseImportSnapshot(p.snapshot, p.snapshotVersion);
     } catch {
       throw new CommandError(400, "INVALID_SNAPSHOT");
     }
@@ -79,7 +80,7 @@ function parseOperation(input: unknown) {
       payload: {
         installationId: uuidValue(p.installationId),
         importId: uuidValue(p.importId),
-        snapshotVersion: 1 as const,
+        snapshotVersion: p.snapshotVersion as 1 | 2,
         snapshot,
       },
     };
@@ -245,7 +246,10 @@ export function createTournamentService(
             return previous.response as CommandResponse;
           }
           snapshot = p.snapshot;
-        } else snapshot = createTournament(op.payload, `cup-${randomUUID()}`);
+        } else {
+          snapshot = createTournament(op.payload, `cup-${randomUUID()}`);
+          if (op.payload.format === "round_robin") snapshot.format = "league";
+        }
         const id = randomUUID();
         await insertTournament(c, id, actor.userId, snapshot);
         const result = tournamentResponse(id, 1, snapshot);
@@ -257,7 +261,7 @@ export function createTournamentService(
             op.commandId,
             op.type,
             JSON.stringify({
-              snapshotVersion: 1,
+              snapshotVersion: snapshot.format === "league" ? 2 : 1,
               ...(importHash ? { snapshotHash: importHash } : {}),
             }),
           ],
@@ -339,7 +343,7 @@ export function createTournamentService(
       return transaction(pool, true, async (c) => {
         // One bounded summary query. Raw timestamp text preserves PostgreSQL microseconds in the cursor.
         const { rows } = await c.query(
-          `select t.id,t.name,t.modality,t.capacity,t.status,t.revision,t.created_at,t.updated_at,t.updated_at::text as cursor_at,
+          `select t.id,t.name,t.modality,t.format,t.capacity,t.status,t.revision,t.created_at,t.updated_at,t.updated_at::text as cursor_at,
           (select count(*)::int from public.participants p where p.tournament_id=t.id) as participants,
           (select count(*)::int from public.matches m where m.tournament_id=t.id and m.status='completed') as completed_matches,
           (select display_name from public.participants p where p.tournament_id=t.id and p.domain_id=t.champion_id) as champion
@@ -350,6 +354,7 @@ export function createTournamentService(
         const page = rows.slice(0, limit),
           last = page.at(-1);
         return {
+          leagueVersion: 2,
           items: page.map((r) => ({
             tournamentId: r.id,
             name: r.name,
@@ -359,7 +364,13 @@ export function createTournamentService(
             revision: Number(r.revision),
             participantCount: r.participants,
             completedMatches: r.completed_matches,
-            totalMatches: r.capacity - 1,
+            ...(r.format === "round_robin"
+              ? { format: "league" as const }
+              : {}),
+            totalMatches:
+              r.format === "round_robin"
+                ? (r.capacity * (r.capacity - 1)) / 2
+                : r.capacity - 1,
             champion: r.champion ?? undefined,
             createdAt: r.created_at.toISOString(),
             updatedAt: r.updated_at.toISOString(),

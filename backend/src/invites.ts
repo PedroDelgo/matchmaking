@@ -402,7 +402,7 @@ export function createInviteService(
         const {
           rows: [t],
         } = await c.query(
-          "select owner_user_id,name,modality,capacity,status,(select count(*)::int from public.participants where tournament_id=t.id) as participants from public.tournaments t where id=$1",
+          "select owner_user_id,name,modality,format,capacity,status,(select count(*)::int from public.participants where tournament_id=t.id) as participants from public.tournaments t where id=$1",
           [r.tournament_id],
         );
         const m = actor
@@ -420,7 +420,7 @@ export function createInviteService(
             : {}),
           name: t.name,
           modality: t.modality,
-          format: "single_elimination",
+          format: t.format,
           role: r.access_role,
           status: t.status,
           availableSlots: t.capacity - t.participants,

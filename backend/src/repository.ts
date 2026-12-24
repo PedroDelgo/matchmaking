@@ -29,12 +29,19 @@ export async function insertBracket(
 ) {
   for (const r of t.rounds)
     await client.query(
-      "insert into public.rounds(tournament_id,domain_id,round_index,label,status) values($1,$2,$3,$4,$5)",
-      [id, r.id, r.index, r.label, r.status],
+      "insert into public.rounds(tournament_id,domain_id,round_index,label,status,format) values($1,$2,$3,$4,$5,$6)",
+      [
+        id,
+        r.id,
+        r.index,
+        r.label,
+        r.status,
+        t.format === "league" ? "round_robin" : "single_elimination",
+      ],
     );
   for (const m of t.matches)
     await client.query(
-      `insert into public.matches(tournament_id,domain_id,round_index,position_index,participant1_id,participant2_id,score1,score2,winner_id,status,next_match_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      `insert into public.matches(tournament_id,domain_id,round_index,position_index,participant1_id,participant2_id,score1,score2,winner_id,status,next_match_id,format) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
       [
         id,
         m.id,
@@ -47,6 +54,7 @@ export async function insertBracket(
         m.winnerId,
         m.status,
         m.nextMatchId,
+        t.format === "league" ? "round_robin" : "single_elimination",
       ],
     );
 }
@@ -58,7 +66,7 @@ export async function insertTournament(
 ) {
   if (!validateTournament(t)) throw new Error("INVALID_AGGREGATE");
   await client.query(
-    `insert into public.tournaments(id,domain_id,owner_user_id,name,modality,capacity,status,revision,draw_order,champion_id,created_at,started_at,completed_at) values($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$10,$11,$12)`,
+    `insert into public.tournaments(id,domain_id,owner_user_id,name,modality,capacity,status,revision,draw_order,champion_id,created_at,started_at,completed_at${t.format === "league" ? ",format,manual_title" : ""}) values($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$10,$11,$12${t.format === "league" ? ",$13,$14" : ""})`,
     [
       id,
       t.id,
@@ -72,6 +80,7 @@ export async function insertTournament(
       t.createdAt,
       t.startedAt ?? null,
       t.completedAt ?? null,
+      ...(t.format === "league" ? ["round_robin", !!t.decision] : []),
     ],
   );
   for (const [i, p] of t.participants.entries())
@@ -163,6 +172,19 @@ export async function loadTournament(
   }));
   const tournament: Tournament = {
     id: t.domain_id,
+    ...(t.format === "round_robin"
+      ? {
+          format: "league" as const,
+          ...(t.manual_title
+            ? {
+                decision: {
+                  participantId: t.champion_id,
+                  at: time(t.completed_at)!,
+                },
+              }
+            : {}),
+        }
+      : {}),
     name: t.name,
     modality: t.modality,
     capacity: t.capacity,
@@ -209,7 +231,7 @@ export async function saveResult(
       [id, r.id, r.status],
     );
   await client.query(
-    `update public.tournaments set status=$2,champion_id=$3,completed_at=$4,revision=$5,started_at=$6,draw_order=$7,updated_at=clock_timestamp() where id=$1`,
+    `update public.tournaments set status=$2,champion_id=$3,completed_at=$4,revision=$5,started_at=$6,draw_order=$7${t.format === "league" ? ",manual_title=$8" : ""},updated_at=clock_timestamp() where id=$1`,
     [
       id,
       t.status,
@@ -218,6 +240,7 @@ export async function saveResult(
       revision,
       t.startedAt ?? null,
       t.drawOrder,
+      ...(t.format === "league" ? [!!t.decision] : []),
     ],
   );
 }

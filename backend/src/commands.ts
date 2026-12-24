@@ -26,7 +26,10 @@ export type ScorePayload = {
   tieBreakWinnerId?: string;
 };
 export type ResultCommand = Base<
-  "record_result" | "correct_result",
+  | "record_result"
+  | "correct_result"
+  | "record_league_result"
+  | "correct_league_result",
   ScorePayload
 >;
 export type ParticipantCheckpoint = {
@@ -36,6 +39,7 @@ export type ParticipantCheckpoint = {
 };
 export type TournamentCommand =
   | ResultCommand
+  | Base<"decide_league_title", { participantId: string }>
   | Base<"checkpoint_participants", ParticipantCheckpoint>
   | Base<
       "confirm_participants",
@@ -169,7 +173,19 @@ export function parseCommand(value: unknown): TournamentCommand {
     exact(p, []);
     return { ...base, type: c.type, payload: {} };
   }
-  if (c.type !== "record_result" && c.type !== "correct_result")
+  if (c.type === "decide_league_title") {
+    exact(p, ["participantId"]);
+    if (!id(p.participantId))
+      throw new CommandError(400, "INVALID_PARTICIPANT");
+    return {
+      ...base,
+      type: c.type,
+      payload: { participantId: p.participantId },
+    };
+  }
+  const league =
+    c.type === "record_league_result" || c.type === "correct_league_result";
+  if (!league && c.type !== "record_result" && c.type !== "correct_result")
     throw new CommandError(400, "UNSUPPORTED_COMMAND");
   exact(p, ["matchId", "score1", "score2", "tieBreakWinnerId"]);
   if (
@@ -178,7 +194,7 @@ export function parseCommand(value: unknown): TournamentCommand {
       (s) => typeof s === "number" && Number.isSafeInteger(s) && s >= 0,
     ) ||
     (p.tieBreakWinnerId !== undefined && !id(p.tieBreakWinnerId)) ||
-    (p.score1 === p.score2) !== (p.tieBreakWinnerId !== undefined)
+    (!league && p.score1 === p.score2) !== (p.tieBreakWinnerId !== undefined)
   )
     throw new CommandError(400, "INVALID_RESULT");
   // Explicit ordering is the canonical representation; rejects actor/role fields.
@@ -187,7 +203,7 @@ export function parseCommand(value: unknown): TournamentCommand {
     commandVersion: 1,
     tournamentId: c.tournamentId.toLowerCase(),
     expectedRevision: Number(c.expectedRevision),
-    type: c.type,
+    type: c.type as ResultCommand["type"],
     payload: {
       matchId: p.matchId,
       score1: p.score1 as number,

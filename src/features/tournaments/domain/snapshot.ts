@@ -77,7 +77,10 @@ function integer(value: unknown) {
     invalid();
 }
 /** Strict transfer contract; the legacy local validator and envelope stay unchanged. */
-export function parseImportSnapshot(value: unknown): Tournament {
+export function parseImportSnapshot(
+  value: unknown,
+  version: 1 | 2 = 1,
+): Tournament {
   try {
     const t = object(
       value,
@@ -93,8 +96,27 @@ export function parseImportSnapshot(value: unknown): Tournament {
         "drawOrder",
         "createdAt",
       ],
-      ["startedAt", "completedAt", "championId"],
+      [
+        "startedAt",
+        "completedAt",
+        "championId",
+        ...(version === 2 ? ["format", "decision"] : []),
+      ],
     );
+    if (version === 2) {
+      if (
+        t.format !== "league" ||
+        typeof t.status !== "string" ||
+        !["draft", "active", "completed"].includes(t.status)
+      )
+        invalid();
+      if (t.decision !== undefined) {
+        const decision = object(t.decision, ["participantId", "at"]);
+        text(decision.participantId);
+        time(decision.at);
+        if (decision.at !== t.completedAt) invalid();
+      }
+    }
     text(t.id);
     text(t.name, 80, true);
     text(t.modality, 80, true);
@@ -131,7 +153,7 @@ export function parseImportSnapshot(value: unknown): Tournament {
         invalid();
     }
     const roundIds = new Set<string>();
-    for (const item of array(t.rounds, 4)) {
+    for (const item of array(t.rounds, version === 2 ? 7 : 4)) {
       const r = object(item, ["id", "index", "label", "matchIds", "status"]);
       text(r.id);
       text(r.label, 80, true);
@@ -145,7 +167,7 @@ export function parseImportSnapshot(value: unknown): Tournament {
       for (const id of array(r.matchIds, 15)) text(id);
     }
     let totalPoints = 0;
-    for (const item of array(t.matches, 15)) {
+    for (const item of array(t.matches, version === 2 ? 28 : 15)) {
       const m = object(item, [
         "id",
         "tournamentId",

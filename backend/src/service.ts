@@ -18,6 +18,7 @@ import {
   removeParticipant,
   startTournament,
 } from "../../src/features/tournaments/engine/tournament";
+import { decide } from "../../src/features/tournaments/engine/league";
 import { confirmParticipants } from "../../src/features/tournaments/engine/participants";
 import type { Tournament } from "../../src/features/tournaments/domain/types";
 import { parseImportSnapshot } from "../../src/features/tournaments/domain/snapshot";
@@ -115,12 +116,26 @@ export function createCommandService(
           if (command.payload.start) next = startTournament(next);
         } else if (command.type === "draw_bracket")
           next = startTournament(current);
+        else if (command.type === "decide_league_title")
+          next = decide(
+            current,
+            command.payload.participantId,
+            new Date().toISOString(),
+          );
         else {
+          if (
+            command.type.includes("_league_") !==
+            (current.format === "league")
+          )
+            throw new CommandError(422, "INVALID_FORMAT");
           if (!before) throw new CommandError(422, "MATCH_NOT_FOUND");
-          if (command.type === "record_result" && before.status === "completed")
+          if (
+            command.type.startsWith("record_") &&
+            before.status === "completed"
+          )
             throw new CommandError(409, "USE_CORRECT_RESULT");
           if (
-            command.type === "correct_result" &&
+            command.type.startsWith("correct_") &&
             before.status !== "completed"
           )
             throw new CommandError(409, "RESULT_NOT_RECORDED");
@@ -139,7 +154,7 @@ export function createCommandService(
       }
       const revision = Number(row.revision) + 1;
       try {
-        parseImportSnapshot(next);
+        parseImportSnapshot(next, next.format === "league" ? 2 : 1);
       } catch {
         throw new CommandError(422, "INVALID_AGGREGATE");
       }

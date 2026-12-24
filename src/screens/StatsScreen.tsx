@@ -28,7 +28,9 @@ export function StatsScreen() {
   const source = useTournament(),
     { id } = source,
     t = source.tournament;
-  const dense = useWindowDimensions().width < tokens.breakpoints.tablet;
+  const { width } = useWindowDimensions();
+  const dense = width < tokens.breakpoints.tablet;
+  const narrow = width <= 320;
   const [full, setFull] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   if (!t)
@@ -63,8 +65,8 @@ export function StatsScreen() {
             backgroundColor: colors.ink,
             flexDirection: "row",
             borderRadius: 12,
-            paddingVertical: 8,
-            marginBottom: 6,
+            paddingVertical: narrow ? 4 : 8,
+            marginBottom: narrow ? 2 : 6,
           }}
         >
           {[
@@ -355,14 +357,15 @@ function MobileRanking({
       node.scrollIntoView({ block: "center" });
     }
   }, [expanded]);
-  const numeric = { width: 56, textAlign: "right" as const };
+  const narrow = useWindowDimensions().width <= 320;
+  const numeric = { width: narrow ? 50 : 56, textAlign: "right" as const };
   return (
     <Panel style={{ padding: 0 }}>
       <View
         style={{
           flexDirection: "row",
-          paddingHorizontal: 12,
-          paddingVertical: 6,
+          paddingHorizontal: narrow ? 8 : 12,
+          paddingVertical: narrow ? 4 : 6,
         }}
       >
         <Text variant="caption" style={{ width: 24 }}>
@@ -397,8 +400,8 @@ function MobileRanking({
                 flexDirection: "row",
                 alignItems: "center",
                 minHeight: 48,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
+                paddingHorizontal: narrow ? 8 : 12,
+                paddingVertical: narrow ? 4 : 8,
                 backgroundColor: champion ? colors.primarySoft : colors.surface,
               }}
             >
@@ -409,6 +412,7 @@ function MobileRanking({
                 style={{
                   flex: 1,
                   minWidth: 0,
+                  ...(narrow ? { lineHeight: 18 } : {}),
                   fontSize: 14,
                   fontFamily: fonts.bold,
                 }}

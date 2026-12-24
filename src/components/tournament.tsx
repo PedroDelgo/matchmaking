@@ -222,6 +222,7 @@ export function MatchCard({
   compact?: boolean;
 }) {
   const reduced = useReducedMotion();
+  const narrow = useWindowDimensions().width <= 320;
   const params = useLocalSearchParams<{ id?: string; source?: string }>();
   const remote = useRemoteTournaments(),
     canManage =
@@ -264,7 +265,7 @@ export function MatchCard({
       }
       style={[
         s.match,
-        dense && { padding: 10 },
+        dense && { paddingHorizontal: 10, paddingVertical: narrow ? 6 : 10 },
         compact && { width: 240 },
         m.status === "ready" && { borderColor: colors.primary },
       ]}
@@ -383,6 +384,7 @@ export function CompetitionHeading({
   t: Tournament;
   cloud: boolean;
 }) {
+  const narrow = useWindowDimensions().width <= 320;
   return (
     <View style={{ gap: 2 }}>
       {!cloud && (
@@ -393,7 +395,11 @@ export function CompetitionHeading({
       <Text
         accessibilityRole="header"
         variant="title"
-        style={{ fontSize: 28, lineHeight: 32 }}
+        style={
+          narrow
+            ? { fontSize: 24, lineHeight: 26 }
+            : { fontSize: 28, lineHeight: 32 }
+        }
       >
         {t.name}
       </Text>

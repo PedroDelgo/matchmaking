@@ -324,7 +324,15 @@ export function HomeScreen() {
       (t) => t.status === "completed",
     ).length;
   return (
-    <Shell>
+    <Shell
+      storageLabel={
+        source === "local"
+          ? undefined
+          : source === "cloud"
+            ? "Filtro · Na nuvem"
+            : "Cada campeonato indica onde está salvo."
+      }
+    >
       <Motion>
         <View
           style={{

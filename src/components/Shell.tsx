@@ -155,7 +155,8 @@ export function AppHeader() {
   );
 }
 
-export function ScreenContainer({ children }: { children: ReactNode }) {
+type ShellProps = { children: ReactNode; storageLabel?: string };
+export function ScreenContainer({ children, storageLabel }: ShellProps) {
   const clearance = useNavigationClearance();
   const cloud = useLocalSearchParams<{ source?: string }>().source === "cloud";
   const { desktop, padding } = useResponsiveLayout(),
@@ -196,7 +197,7 @@ export function ScreenContainer({ children }: { children: ReactNode }) {
               ? "Na nuvem · confirmação pelo servidor"
               : error
                 ? "Alterações apenas nesta sessão"
-                : "Armazenamento local · Neste dispositivo"}
+                : (storageLabel ?? "Armazenamento local · Neste dispositivo")}
           </Text>
         </View>
       </View>
@@ -204,7 +205,7 @@ export function ScreenContainer({ children }: { children: ReactNode }) {
   );
 }
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, storageLabel }: ShellProps) {
   return (
     <KeyboardAvoidingView
       style={s.root}
@@ -212,7 +213,7 @@ export function Shell({ children }: { children: ReactNode }) {
       behavior={Platform.OS === "web" ? undefined : "padding"}
     >
       <AppHeader />
-      <ScreenContainer>{children}</ScreenContainer>
+      <ScreenContainer storageLabel={storageLabel}>{children}</ScreenContainer>
     </KeyboardAvoidingView>
   );
 }

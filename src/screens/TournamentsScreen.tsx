@@ -39,7 +39,15 @@ export function TournamentsScreen() {
   );
   const count = list.length + cloud.length;
   return (
-    <Shell>
+    <Shell
+      storageLabel={
+        source === "local"
+          ? undefined
+          : source === "cloud"
+            ? "Filtro · Na nuvem"
+            : "Cada campeonato indica onde está salvo."
+      }
+    >
       <PageHeading
         title="Meus campeonatos"
         action={

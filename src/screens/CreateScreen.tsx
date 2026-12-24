@@ -171,7 +171,7 @@ export function CreateScreen() {
     }
   };
   return (
-    <Shell>
+    <Shell storageLabel="Rascunho neste dispositivo">
       <View
         ref={stepTop}
         style={{ maxWidth: 920, width: "100%", alignSelf: "center" }}
@@ -523,7 +523,7 @@ export function CreateScreen() {
             color={colors.muted}
             style={{ marginTop: 16, textAlign: "center" }}
           >
-            Rascunho salvo automaticamente. Pode voltar quando quiser.
+            O rascunho é salvo neste dispositivo até a criação.
           </Text>
         </Motion>
       </View>

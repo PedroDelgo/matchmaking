@@ -66,7 +66,7 @@ export function ImportTournament({
     );
   return (
     <Panel style={{ gap: 12, marginBottom: 24 }}>
-      <Text variant="label">Compartilhar pela conta</Text>
+      <Text variant="label">Neste dispositivo → Na nuvem</Text>
       <Text variant="heading">Salvar uma cópia na nuvem</Text>
       <Text>
         Para convidar por link, código ou QR, salve uma cópia na sua conta. O

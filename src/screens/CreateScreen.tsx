@@ -71,15 +71,24 @@ export function CreateScreen() {
     update = useAppStore((s) => s.updateDraft),
     create = useAppStore((s) => s.create),
     reset = useAppStore((s) => s.resetDraft);
-  const league = draft.format === "league",
+  const cup = draft.format === "cup",
+    league = draft.format === "league",
     available =
       leagueVersion === 2 &&
       status === "success" &&
       !!auth.session &&
       !auth.session.user.is_anonymous,
-    destination = preferred;
-  const rounds = league ? draft.capacity - 1 : Math.log2(draft.capacity),
-    games = league ? (draft.capacity * rounds) / 2 : draft.capacity - 1;
+    destination = cup ? "local" : preferred;
+  const rounds = cup
+      ? 3 + Math.log2(draft.capacity / 2)
+      : league
+        ? draft.capacity - 1
+        : Math.log2(draft.capacity),
+    games = cup
+      ? draft.capacity * 2 - 1
+      : league
+        ? (draft.capacity * rounds) / 2
+        : draft.capacity - 1;
   const [discard, setDiscard] = useState(false),
     [busy, setBusy] = useState(false);
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
@@ -312,14 +321,14 @@ export function CreateScreen() {
             </Panel>
           )}
           {draft.step === 1 && (
-            <Panel style={{ gap: 14, padding: 16 }}>
+            <Panel style={{ gap: 8, padding: 12 }}>
               <View style={{ flexDirection: "row", gap: 6 }}>
                 {["Mata-mata", "Pontos corridos"].map((label, i) => (
                   <Button
                     key={label}
                     label={label}
-                    variant={league === !!i ? "secondary" : "outline"}
-                    accessibilityState={{ selected: league === !!i }}
+                    variant={!cup && league === !!i ? "secondary" : "outline"}
+                    accessibilityState={{ selected: !cup && league === !!i }}
                     style={{ flex: i ? 1.35 : 1, paddingHorizontal: 2 }}
                     onPress={() => {
                       if (i) choose("local");
@@ -332,15 +341,29 @@ export function CreateScreen() {
                   />
                 ))}
               </View>
+              <Button
+                label="Grupos + mata-mata"
+                variant={cup ? "secondary" : "outline"}
+                accessibilityState={{ selected: cup }}
+                onPress={() => {
+                  choose("local");
+                  update({
+                    format: "cup",
+                    capacity: draft.capacity === 4 ? 8 : draft.capacity,
+                  });
+                }}
+              />
               <Text color={colors.muted}>
-                {league
-                  ? "Turno único. Todos se enfrentam uma vez."
-                  : "Eliminação direta. Quem vence avança até a final."}
+                {cup
+                  ? `${draft.capacity / 4} grupos de quatro · 3 rodadas. Dois por grupo avançam.`
+                  : league
+                    ? "Turno único. Todos se enfrentam uma vez."
+                    : "Eliminação direta. Quem vence avança até a final."}
               </Text>
               <Text variant="label">Vagas</Text>
               <View style={{ flexDirection: "row", gap: 12 }}>
                 {([4, 8, 16] as const)
-                  .filter((n) => !league || n !== 16)
+                  .filter((n) => (cup ? n !== 4 : !league || n !== 16))
                   .map((capacity) => (
                     <Button
                       key={capacity}
@@ -360,11 +383,13 @@ export function CreateScreen() {
                 {rounds} rodadas · {games} partidas · 1 campeão
               </Text>
               <Text variant="caption" color={colors.muted}>
-                {league
-                  ? available
-                    ? "Neste dispositivo ou na sua conta"
-                    : "Somente neste dispositivo · Sem nuvem"
-                  : "Os confrontos serão sorteados com a sala completa."}
+                {cup
+                  ? "Somente neste dispositivo"
+                  : league
+                    ? available
+                      ? "Neste dispositivo ou na sua conta"
+                      : "Somente neste dispositivo · Sem nuvem"
+                    : "Os confrontos serão sorteados com a sala completa."}
               </Text>
             </Panel>
           )}
@@ -398,7 +423,11 @@ export function CreateScreen() {
               {[
                 [
                   "Formato",
-                  league ? "Pontos corridos · Turno único" : "Mata-mata",
+                  cup
+                    ? "Grupos + mata-mata"
+                    : league
+                      ? "Pontos corridos · Turno único"
+                      : "Mata-mata",
                 ],
                 ["Participantes", `${draft.capacity} vagas`],
                 ["Rodadas", `${rounds}`],
@@ -429,7 +458,9 @@ export function CreateScreen() {
                 >
                   <Text variant="label">Placar e desempate</Text>
                   <Text>
-                    {league ? (
+                    {cup ? (
+                      `${draft.capacity / 4} grupos de quatro. Vitória 3 · Empate 1 · Derrota 0. Pontos, saldo e pontos marcados. Empate decisivo exige ordem manual. Dois por grupo avançam. No mata-mata, escolha o vencedor em caso de empate.`
+                    ) : league ? (
                       "Vitória 3 · Empate 1 · Derrota 0. Classificação por pontos de liga, saldo e pontos marcados. Se os líderes continuarem empatados ao final, o organizador escolhe o campeão."
                     ) : (
                       <>
@@ -440,7 +471,9 @@ export function CreateScreen() {
                     )}
                   </Text>
                 </View>
-                {league && !available ? (
+                {cup ? (
+                  <Notice message="Somente neste dispositivo · Sem nuvem" />
+                ) : league && !available ? (
                   <Notice message="Somente neste dispositivo. Criação e cópia na nuvem indisponíveis para pontos corridos." />
                 ) : (
                   <>
@@ -493,7 +526,7 @@ export function CreateScreen() {
               </View>
             </Panel>
           )}
-          {(!league || available) && pendingCreation && client ? (
+          {!cup && (!league || available) && pendingCreation && client ? (
             <View style={{ gap: 12, marginTop: 16 }}>
               <Notice message="Há uma criação sem confirmação. Retome os dados da tentativa anterior para conferir o campeonato antes de criar outro." />
               <Button
@@ -561,7 +594,7 @@ export function CreateScreen() {
               color={colors.muted}
               style={{ marginTop: 12, textAlign: "center" }}
             >
-              Em breve · Fase de grupos
+              Grupos + mata-mata · 8 ou 16 vagas
             </Text>
           )}
           <Text

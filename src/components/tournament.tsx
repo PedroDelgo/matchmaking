@@ -40,8 +40,9 @@ export function TournamentCard({
   compact?: boolean;
 }) {
   const t = (tournament ?? summary)!;
-  const games =
-    t.format === "league"
+  const games = tournament?.cup
+    ? t.capacity * 2 - 1
+    : t.format === "league"
       ? (t.capacity * (t.capacity - 1)) / 2
       : t.capacity - 1;
   const done = tournament
@@ -131,7 +132,12 @@ export function TournamentCard({
         color={colors.muted}
         style={{ marginTop: tokens.spacing.xs }}
       >
-        {t.modality} · {t.format === "league" ? "Pontos corridos" : "Mata-mata"}
+        {t.modality} ·{" "}
+        {tournament?.cup
+          ? "Grupos + mata-mata"
+          : t.format === "league"
+            ? "Pontos corridos"
+            : "Mata-mata"}
       </Text>
       <Text
         variant="caption"

@@ -1,3 +1,4 @@
+import { CupScreen } from "./CupScreen";
 import { LeagueScreen } from "./LeagueScreen";
 import React, { useState } from "react";
 import { View, ScrollView, Pressable, useWindowDimensions } from "react-native";
@@ -44,6 +45,7 @@ export function StatsScreen() {
         )}
       </Shell>
     );
+  if (t.cup) return <CupScreen key={t.id} t={t} />;
   if (t.format === "league")
     return (
       <LeagueScreen

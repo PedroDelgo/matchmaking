@@ -215,16 +215,30 @@ function ResumeCard({
     tournament && next
       ? `${participantLabel(tournament, next.participant1Id)} × ${participantLabel(tournament, next.participant2Id)}`
       : undefined;
-  const round = next && tournament?.rounds[next.roundIndex]?.label;
+  const round =
+    next &&
+    (tournament?.cup
+      ? (tournament.cup.bracket?.rounds[next.roundIndex]?.label ??
+        "Grupo " +
+          "ABCD"[
+            tournament.cup.groups.findIndex((p) =>
+              p.games.matches.some((m) => m.id === next.id),
+            )
+          ] +
+          " · Rodada " +
+          (next.roundIndex + 1))
+      : tournament?.rounds[next.roundIndex]?.label);
   const count = draft
     ? (tournament?.participants.length ?? summary!.participantCount)
     : (tournament?.matches.filter((m) => m.status === "completed").length ??
       summary!.completedMatches);
   const total = draft
     ? t.capacity
-    : t.format === "league"
-      ? (t.capacity * (t.capacity - 1)) / 2
-      : t.capacity - 1;
+    : tournament?.cup
+      ? t.capacity * 2 - 1
+      : t.format === "league"
+        ? (t.capacity * (t.capacity - 1)) / 2
+        : t.capacity - 1;
   const origin = summary ? "Na nuvem" : "Neste dispositivo";
   const action = draft
     ? "Retomar sala"
@@ -280,7 +294,11 @@ function ResumeCard({
         </Text>
         <Text variant="caption" color={colors.inverseMuted}>
           {origin} · {t.modality}
-          {t.format === "league" ? " · Pontos corridos" : ""}
+          {tournament?.cup
+            ? " · Grupos + mata-mata"
+            : t.format === "league"
+              ? " · Pontos corridos"
+              : ""}
           {summary
             ? ` · atualizado em ${new Date(summary.updatedAt).toLocaleDateString("pt-BR")}`
             : ""}

@@ -1,3 +1,4 @@
+import { CupScreen } from "./CupScreen";
 import { LeagueScreen } from "./LeagueScreen";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
@@ -82,6 +83,7 @@ export function ChampionScreen() {
         )}
       </Shell>
     );
+  if (t.cup) return <CupScreen key={t.id} t={t} />;
   if (t.format === "league")
     return (
       <LeagueScreen

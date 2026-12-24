@@ -1,3 +1,4 @@
+import { CupScreen } from "./CupScreen";
 import { LeagueScreen } from "./LeagueScreen";
 import React, { useState } from "react";
 import { View, ScrollView, useWindowDimensions } from "react-native";
@@ -223,6 +224,7 @@ export function BracketScreen() {
       </Shell>
     );
 
+  if (t.cup) return <CupScreen key={t.id} t={t} />;
   if (t.format === "league")
     return (
       <LeagueScreen

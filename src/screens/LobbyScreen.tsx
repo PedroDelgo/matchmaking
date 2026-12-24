@@ -181,7 +181,7 @@ export function LobbyScreen() {
     try {
       await checkpoint(true);
       if (!drawingRef.current) return;
-      if (t.format === "league" || (ready && reduced)) finishDrawing();
+      if (t.cup || t.format === "league" || (ready && reduced)) finishDrawing();
       else {
         // Prepare the destination behind the presentation. The route is not
         // focused until completion, so its focus-based data retention waits.
@@ -204,7 +204,11 @@ export function LobbyScreen() {
         <View style={{ gap: 2 }}>
           <Text variant="label" color={colors.primaryDark}>
             {t.modality} /{" "}
-            {t.format === "league" ? "Pontos corridos" : "Mata-mata"}
+            {t.cup
+              ? "Grupos + mata-mata"
+              : t.format === "league"
+                ? "Pontos corridos"
+                : "Mata-mata"}
           </Text>
           <Text
             variant="title"
@@ -221,7 +225,7 @@ export function LobbyScreen() {
         </View>
       ) : (
         <PageHeading
-          eyebrow={`${t.modality} / ${t.format === "league" ? "PONTOS CORRIDOS" : "MATA-MATA"}`}
+          eyebrow={`${t.modality} / ${t.cup ? "GRUPOS + MATA-MATA" : t.format === "league" ? "PONTOS CORRIDOS" : "MATA-MATA"}`}
           title={t.name}
           description={
             source.cloud
@@ -619,20 +623,28 @@ export function LobbyScreen() {
                   : "Os confrontos já foram sorteados e estão salvos. A disputa continua no chaveamento."}
             </Text>
             <Text variant="caption" color={colors.muted}>
-              {t.format === "league" ? t.capacity - 1 : Math.log2(t.capacity)}{" "}
+              {t.cup
+                ? 3 + Math.log2(t.capacity / 2)
+                : t.format === "league"
+                  ? t.capacity - 1
+                  : Math.log2(t.capacity)}{" "}
               rodadas ·{" "}
-              {t.format === "league"
-                ? (t.capacity * (t.capacity - 1)) / 2
-                : t.capacity - 1}{" "}
+              {t.cup
+                ? t.capacity * 2 - 1
+                : t.format === "league"
+                  ? (t.capacity * (t.capacity - 1)) / 2
+                  : t.capacity - 1}{" "}
               partidas
             </Text>
             <Button
               label={
                 t.status === "draft"
                   ? "Sortear confrontos"
-                  : t.format === "league"
-                    ? "Ver rodadas"
-                    : "Ver chaveamento"
+                  : t.cup
+                    ? "Ver Copa"
+                    : t.format === "league"
+                      ? "Ver rodadas"
+                      : "Ver chaveamento"
               }
               icon="shuffle"
               disabled={

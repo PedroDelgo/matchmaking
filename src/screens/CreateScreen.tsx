@@ -24,7 +24,7 @@ import { useAuth } from "../features/auth/AuthProvider";
 import { localStorageAdapter } from "../store/storage";
 
 export function CreateScreen() {
-  const { client } = useRemoteTournaments(),
+  const { client, leagueVersion, status } = useRemoteTournaments(),
     auth = useAuth();
   const [preferred, setDestination] = useState("local"),
     [pendingCreation, setPendingCreation] = useState(false),
@@ -72,7 +72,12 @@ export function CreateScreen() {
     create = useAppStore((s) => s.create),
     reset = useAppStore((s) => s.resetDraft);
   const league = draft.format === "league",
-    destination = league ? "local" : preferred;
+    available =
+      leagueVersion === 2 &&
+      status === "success" &&
+      !!auth.session &&
+      !auth.session.user.is_anonymous,
+    destination = preferred;
   const rounds = league ? draft.capacity - 1 : Math.log2(draft.capacity),
     games = league ? (draft.capacity * rounds) / 2 : draft.capacity - 1;
   const [discard, setDiscard] = useState(false),
@@ -123,13 +128,16 @@ export function CreateScreen() {
       update({ step: Math.min(2, draft.step + 1) });
     }
   };
-  const cloudBlock = auth.session?.user.is_anonymous
-    ? "Você está como convidado. Para criar na nuvem é preciso uma conta recuperável. Você pode criar neste dispositivo sem sair."
-    : !auth.session
-      ? "Entre para criar na sua conta. O rascunho fica neste dispositivo."
-      : !client
-        ? "Campeonatos na nuvem indisponíveis nesta versão. O rascunho continua neste dispositivo."
-        : null;
+  const cloudBlock =
+    league && !available
+      ? "Esta conta ainda não pode salvar ligas. Continue neste dispositivo ou atualize a lista."
+      : auth.session?.user.is_anonymous
+        ? "Você está como convidado. Para criar na nuvem é preciso uma conta recuperável. Você pode criar neste dispositivo sem sair."
+        : !auth.session
+          ? "Entre para criar na sua conta. O rascunho fica neste dispositivo."
+          : !client
+            ? "Campeonatos na nuvem indisponíveis nesta versão. O rascunho continua neste dispositivo."
+            : null;
   const submit = async () => {
     if (submitting.current) return;
     const e = validate();
@@ -152,6 +160,7 @@ export function CreateScreen() {
           modality:
             draft.modality === "Outro" ? draft.customModality : draft.modality,
           capacity: draft.capacity,
+          ...(league ? { format: "league" as const } : {}),
         });
         reset();
         router.replace(
@@ -352,7 +361,9 @@ export function CreateScreen() {
               </Text>
               <Text variant="caption" color={colors.muted}>
                 {league
-                  ? "Somente neste dispositivo · Sem nuvem"
+                  ? available
+                    ? "Neste dispositivo ou na sua conta"
+                    : "Somente neste dispositivo · Sem nuvem"
                   : "Os confrontos serão sorteados com a sala completa."}
               </Text>
             </Panel>
@@ -429,7 +440,7 @@ export function CreateScreen() {
                     )}
                   </Text>
                 </View>
-                {league ? (
+                {league && !available ? (
                   <Notice message="Somente neste dispositivo. Criação e cópia na nuvem indisponíveis para pontos corridos." />
                 ) : (
                   <>
@@ -482,7 +493,7 @@ export function CreateScreen() {
               </View>
             </Panel>
           )}
-          {!league && pendingCreation && client ? (
+          {(!league || available) && pendingCreation && client ? (
             <View style={{ gap: 12, marginTop: 16 }}>
               <Notice message="Há uma criação sem confirmação. Retome os dados da tentativa anterior para conferir o campeonato antes de criar outro." />
               <Button

@@ -222,8 +222,8 @@ function ResumeCard({
       summary!.completedMatches);
   const total = draft
     ? t.capacity
-    : tournament?.format === "league"
-      ? tournament.matches.length
+    : t.format === "league"
+      ? (t.capacity * (t.capacity - 1)) / 2
       : t.capacity - 1;
   const origin = summary ? "Na nuvem" : "Neste dispositivo";
   const action = draft
@@ -280,7 +280,7 @@ function ResumeCard({
         </Text>
         <Text variant="caption" color={colors.inverseMuted}>
           {origin} · {t.modality}
-          {tournament?.format === "league" ? " · Pontos corridos" : ""}
+          {t.format === "league" ? " · Pontos corridos" : ""}
           {summary
             ? ` · atualizado em ${new Date(summary.updatedAt).toLocaleDateString("pt-BR")}`
             : ""}

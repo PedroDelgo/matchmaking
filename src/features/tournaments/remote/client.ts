@@ -67,6 +67,7 @@ export type InvitationManagementResult = {
   journalPending?: boolean;
 };
 export type TournamentSummary = {
+  format?: "league";
   tournamentId: string;
   name: string;
   modality: string;
@@ -87,6 +88,7 @@ type OptimisticResult = {
   matchId: string;
 };
 type State = {
+  leagueVersion?: 2;
   optimistic?: Record<string, OptimisticResult>;
   items: TournamentSummary[];
   nextCursor: string | null;
@@ -109,6 +111,8 @@ export function remoteMessage(code: string): string {
   return (
     (
       {
+        LEAGUE_UNAVAILABLE:
+          "Pontos corridos indisponível nesta conta. Atualize a lista ou continue neste dispositivo.",
         REVISION_CONFLICT:
           "Este campeonato foi atualizado. Carregamos a versão recente; revise sua intenção e confirme novamente.",
         RETRY_SAME_COMMAND:
@@ -584,6 +588,7 @@ export class RemoteTournaments {
       });
       try {
         const page = await this.http<{
+          leagueVersion?: number;
           items: TournamentSummary[];
           nextCursor: string | null;
         }>(
@@ -612,6 +617,7 @@ export class RemoteTournaments {
         this.publish({
           items: [...byId.values()],
           nextCursor: page.nextCursor,
+          leagueVersion: page.leagueVersion === 2 ? 2 : undefined,
           status: "success",
           error: undefined,
         });
@@ -620,6 +626,7 @@ export class RemoteTournaments {
         const f = this.failure(e);
         this.publish({
           ...f,
+          leagueVersion: undefined,
           ...(f.status === "unauthorized"
             ? { items: [], details: {}, optimistic: {} }
             : {}),
@@ -663,7 +670,10 @@ export class RemoteTournaments {
               result.syncSequence < 0))
         )
           throw new RemoteError("INVALID_SNAPSHOT");
-        parseImportSnapshot(result.tournament);
+        parseImportSnapshot(
+          result.tournament,
+          result.tournament.format === "league" ? 2 : 1,
+        );
         this.accept(result);
         return this.state.details[id]?.data ?? result;
       } catch (e) {
@@ -732,7 +742,11 @@ export class RemoteTournaments {
       participantCount: t.participants.length,
       completedMatches: t.matches.filter((m) => m.status === "completed")
         .length,
-      totalMatches: t.capacity - 1,
+      ...(t.format === "league" ? { format: t.format } : {}),
+      totalMatches:
+        t.format === "league"
+          ? (t.capacity * (t.capacity - 1)) / 2
+          : t.capacity - 1,
       champion: t.participants.find((p) => p.id === t.championId)?.displayName,
       createdAt: t.createdAt,
       updatedAt: r.updatedAt ?? previousSummary?.updatedAt ?? t.createdAt,
@@ -803,7 +817,10 @@ export class RemoteTournaments {
             (!Number.isSafeInteger(r.syncSequence) || r.syncSequence < 0))
         )
           throw new Error();
-        parseImportSnapshot(r.tournament);
+        parseImportSnapshot(
+          r.tournament,
+          r.tournament.format === "league" ? 2 : 1,
+        );
       } catch {
         throw new RemoteError("INVALID_SNAPSHOT");
       }
@@ -887,11 +904,20 @@ export class RemoteTournaments {
       this.publish({ busy: false });
     }
   }
-  create(input: CreateTournamentInput) {
+  private requireLeague() {
+    if (this.state.leagueVersion !== 2 || this.state.status !== "success")
+      throw new RemoteError("LEAGUE_UNAVAILABLE");
+  }
+  create(input: CreateTournamentInput & { format?: "league" }) {
+    if (input.format === "league") this.requireLeague();
     const payload = {
       commandVersion: 1,
       type: "create_tournament",
-      payload: { ...input, format: "single_elimination" },
+      payload: {
+        ...input,
+        format:
+          input.format === "league" ? "round_robin" : "single_elimination",
+      },
     };
     return this.operation(
       "create",
@@ -907,6 +933,11 @@ export class RemoteTournaments {
   async retryCreation() {
     const entry = await this.journal.peek("create");
     if (!entry) throw new RemoteError("PENDING_OPERATION");
+    if (
+      (entry.payload as { payload?: { format?: string } }).payload?.format ===
+      "round_robin"
+    )
+      this.requireLeague();
     return this.operation(
       "create",
       entry.intent,
@@ -916,9 +947,11 @@ export class RemoteTournaments {
     );
   }
   async import(t: Tournament, newCopy = false) {
+    const version = t.format === "league" ? 2 : 1;
+    if (version === 2) this.requireLeague();
     let snapshot: Tournament;
     try {
-      snapshot = parseImportSnapshot(t);
+      snapshot = parseImportSnapshot(t, version);
     } catch {
       throw new RemoteError("INVALID_SNAPSHOT");
     }
@@ -938,7 +971,7 @@ export class RemoteTournaments {
       payload: {
         installationId,
         importId: reservation.id,
-        snapshotVersion: 1,
+        snapshotVersion: version,
         snapshot,
       },
     };
@@ -967,6 +1000,12 @@ export class RemoteTournaments {
   ) {
     const current = this.state.details[id]?.data;
     if (!current) throw new RemoteError("INVALID_SNAPSHOT");
+    if (current.tournament.format === "league") {
+      if (current.access?.role !== "organizer")
+        throw new RemoteError("FORBIDDEN", 403);
+      if (type === "record_result") type = "record_league_result";
+      if (type === "correct_result") type = "correct_league_result";
+    }
     if (this.state.busy) throw new RemoteError("PENDING_OPERATION");
     const accessGeneration = this.accessGeneration.get(id) ?? 0;
     let preview: OptimisticResult | undefined;

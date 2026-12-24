@@ -4,7 +4,7 @@ import type { InviteCredential } from "../tournaments/remote/client";
 export type InvitationPreview = {
   name: string;
   modality: string;
-  format: "single_elimination";
+  format: "single_elimination" | "round_robin";
   role: "participant" | "viewer";
   status: "draft" | "active" | "completed";
   availableSlots: number;
@@ -91,7 +91,7 @@ export async function previewInvitation(
       p.name.length > 160 ||
       typeof p.modality !== "string" ||
       p.modality.length > 160 ||
-      p.format !== "single_elimination" ||
+      (p.format !== "single_elimination" && p.format !== "round_robin") ||
       !["participant", "viewer"].includes(p.role) ||
       !["draft", "active", "completed"].includes(p.status) ||
       !["available", "full", "started"].includes(p.availability) ||

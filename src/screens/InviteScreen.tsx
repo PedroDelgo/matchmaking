@@ -407,7 +407,10 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
               </Text>
               <Text variant="title">{preview.name}</Text>
               <Text color={colors.muted}>
-                {preview.modality} · Eliminatória simples
+                {preview.modality} ·{" "}
+                {preview.format === "round_robin"
+                  ? "Pontos corridos"
+                  : "Eliminatória simples"}
               </Text>
               <Text>{statusLabel[preview.status]}</Text>
               {preview.role === "participant" ? (
@@ -418,7 +421,10 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
                     : "vagas disponíveis"}
                 </Text>
               ) : (
-                <Text>Acompanhar não ocupa uma vaga na chave.</Text>
+                <Text>
+                  Acompanhar não ocupa uma vaga na{" "}
+                  {preview.format === "round_robin" ? "liga" : "chave"}.
+                </Text>
               )}
               <Text variant="caption" color={colors.muted}>
                 Convite válido até{" "}
@@ -449,7 +455,14 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
                   <Notice message="As vagas para jogar já foram preenchidas. Peça um convite para assistir ao organizador." />
                 ) : null}
                 {started ? (
-                  <Notice message="A chave já começou e não recebe novos jogadores. Você pode pedir um convite para assistir." />
+                  <Notice
+                    message={
+                      (preview.format === "round_robin"
+                        ? "A liga"
+                        : "A chave") +
+                      " já começou e não recebe novos jogadores. Você pode pedir um convite para assistir."
+                    }
+                  />
                 ) : null}
                 {initializing ? (
                   <LoadingState label="Conferindo sua sessão…" />
@@ -541,8 +554,10 @@ function InviteScreenBody({ pathToken }: { pathToken?: string | string[] }) {
                   </>
                 )}
                 <Text variant="caption" color={colors.muted}>
-                  Somente o organizador altera a chave e registra resultados.
-                  Abrir ou consultar este convite não consome uma utilização.
+                  Somente o organizador altera a{" "}
+                  {preview.format === "round_robin" ? "liga" : "chave"} e
+                  registra resultados. Abrir ou consultar este convite não
+                  consome uma utilização.
                 </Text>
               </>
             )}

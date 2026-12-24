@@ -103,6 +103,7 @@ export function RemoteTournamentProvider({
   return <Context.Provider value={client}>{children}</Context.Provider>;
 }
 const empty = {
+  leagueVersion: undefined,
   items: [],
   nextCursor: null,
   status: "success" as const,

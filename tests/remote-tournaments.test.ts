@@ -8,11 +8,15 @@ import { tournamentFixture } from "./fixtures/tournaments";
 import {
   recordResult,
   addParticipant,
+  createTournament,
+  startTournament,
 } from "../src/features/tournaments/engine/tournament";
 import {
   canonicalSnapshot,
   parseImportSnapshot,
 } from "../src/features/tournaments/domain/snapshot";
+import { decide, finalists } from "../src/features/tournaments/engine/league";
+import type { Tournament } from "../src/features/tournaments/domain/types";
 import type { StateStorage } from "zustand/middleware";
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
 
@@ -50,6 +54,130 @@ const deferred = <T>() => {
   });
   return { resolve, promise };
 };
+
+const input = {
+  name: "Liga",
+  modality: "Teste",
+  capacity: 4,
+  format: "league",
+} as const;
+test("league writes require a current compatible list for this account", async () => {
+  const { journal } = setup("league-gate");
+  const request = jest
+    .fn()
+    .mockResolvedValueOnce(response({ items: [], nextCursor: null }))
+    .mockResolvedValueOnce(
+      response({ items: [], nextCursor: null, leagueVersion: 2 }),
+    )
+    .mockRejectedValueOnce(new Error("offline"));
+  const client = new RemoteTournaments(
+    "http://127.0.0.1:8090",
+    user,
+    () => "session",
+    request,
+    journal,
+  );
+  const check = async () => {
+    expect(() => client.create(input)).toThrow();
+    await expect(
+      client.import({ ...createTournament(input), format: "league" }),
+    ).rejects.toThrow();
+  };
+  await check();
+  await client.list();
+  await check();
+  await client.list();
+  expect(client.getSnapshot().leagueVersion).toBe(2);
+  await client.list();
+  await check();
+  expect(request).toHaveBeenCalledTimes(3);
+  client.dispose();
+});
+
+test("league viewer reconciles a corrected title on signals and cannot write", async () => {
+  jest.useFakeTimers();
+  let t: Tournament = { ...createTournament(input), format: "league" };
+  for (const name of ["Ana", "Bia", "Cris", "Dani"])
+    t = addParticipant(t, name);
+  t = startTournament(t, () => 0.99);
+  for (const m of t.matches) t = recordResult(t, m.id, 0, 0);
+  const [a, b, c, d] = t.drawOrder;
+  t = decide(t, a, new Date().toISOString());
+  let revision = 10;
+  const request = jest.fn(async () =>
+    response({
+      tournamentId: id,
+      tournament: t,
+      revision,
+      syncSequence: revision,
+      access: { role: "spectator" },
+    }),
+  );
+  const client = new RemoteTournaments(
+    "http://127.0.0.1:8090",
+    user,
+    () => "session",
+    request,
+    setup("league-signal").journal,
+  );
+  let send!: (v: unknown) => void;
+  client.configureRealtime({
+    subscribe: (_id, receive, status) => {
+      send = receive;
+      queueMicrotask(() => status("SUBSCRIBED"));
+      return () => {};
+    },
+  });
+  const release = client.retainTournament(id);
+  try {
+    await jest.advanceTimersByTimeAsync(500);
+    const read = () => client.getSnapshot().details[id].data!.tournament;
+    expect(read().championId).toBe(a);
+    const calls = request.mock.calls.length;
+    await expect(
+      client.mutate(id, "record_result", {}, revision),
+    ).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(calls);
+    const change = async (x: string, y: string, score: number) => {
+      const m = t.matches.find(
+        (m) =>
+          [x, y].includes(m.participant1Id!) &&
+          [x, y].includes(m.participant2Id!),
+      )!;
+      t = recordResult(
+        t,
+        m.id,
+        m.participant1Id === x ? 1 : score,
+        m.participant1Id === x ? score : 1,
+      );
+      revision++;
+      const signal = {
+        tournament_id: id,
+        sequence: revision,
+        category: "competitive",
+        recipient_user_id: null,
+        signal_version: 1,
+        revision,
+        created_at: new Date().toISOString(),
+      };
+      send(signal);
+      send(signal);
+      await jest.advanceTimersByTimeAsync(500);
+    };
+    await change(b, c, 1);
+    expect(read().championId).toBeFalsy();
+    expect(new Set(finalists(read()).map((p) => p.participantId))).toEqual(
+      new Set([b, c]),
+    );
+    await change(c, d, 0);
+    expect(read().championId).toBe(c);
+    expect(request).toHaveBeenCalledTimes(calls + 2);
+  } finally {
+    release();
+    client.dispose();
+    jest.useRealTimers();
+  }
+});
 
 test.each(["success", "offline", "conflict", "rejected"])(
   "placar otimista separado do confirmado: %s",

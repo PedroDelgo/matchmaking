@@ -8,12 +8,18 @@ import { Button, Text, Panel, ConfirmDialog, Notice } from "./ui";
 import { useAuth } from "../features/auth/AuthProvider";
 import { statusLabel } from "./tournament";
 
-export function ImportTournament({
-  tournament: t,
-}: {
-  tournament: Tournament;
-}) {
-  const { client } = useRemoteTournaments();
+export function ImportTournament({ tournament }: { tournament: Tournament }) {
+  const { session } = useAuth();
+  return (
+    <CopyReview
+      key={JSON.stringify([session?.user.id, tournament.id])}
+      tournament={tournament}
+    />
+  );
+}
+
+function CopyReview({ tournament: t }: { tournament: Tournament }) {
+  const { client, leagueVersion, status } = useRemoteTournaments();
   const { session } = useAuth();
   const blocked = session?.user.is_anonymous
     ? "Você está como convidado. Salvar uma cópia exige uma conta recuperável."
@@ -27,7 +33,14 @@ export function ImportTournament({
     [error, setError] = useState(""),
     [remoteId, setRemoteId] = useState("");
   const submitting = useRef(false);
-  if (t.format === "league")
+  if (
+    t.format === "league" &&
+    (!client ||
+      !session ||
+      session.user.is_anonymous ||
+      leagueVersion !== 2 ||
+      status !== "success")
+  )
     return (
       <Text variant="caption">
         Pontos corridos fica neste dispositivo. Cópia na nuvem indisponível.
@@ -116,7 +129,7 @@ export function ImportTournament({
       <ConfirmDialog
         visible={review}
         title={newCopy ? "Salvar uma nova cópia?" : "Salvar na minha conta?"}
-        description={`${t.name} · ${t.modality}\n${t.participants.length}/${t.capacity} participantes · ${statusLabel[t.status]}\n${t.matches.filter((m) => m.status === "completed").length}/${t.capacity - 1} partidas concluídas${champion ? `\nCampeão: ${champion}` : ""}\n\nVamos criar uma cópia deste campeonato na sua conta. O original continuará salvo neste dispositivo.${newCopy ? " A cópia anterior na nuvem também será preservada." : ""}${!client ? " Entre na sua conta para continuar; depois confirme a importação novamente." : ""}`}
+        description={`${t.name} · ${t.modality}${t.format === "league" ? " · Pontos corridos" : ""}\n${t.participants.length}/${t.capacity} participantes · ${statusLabel[t.status]}\n${t.matches.filter((m) => m.status === "completed").length}/${t.format === "league" ? (t.capacity * (t.capacity - 1)) / 2 : t.capacity - 1} partidas concluídas${champion ? `\nCampeão: ${champion}` : ""}\n\nVamos criar uma cópia deste campeonato na sua conta. O original continuará salvo neste dispositivo.${newCopy ? " A cópia anterior na nuvem também será preservada." : ""}${!client ? " Entre na sua conta para continuar; depois confirme a importação novamente." : ""}`}
         confirmLabel={client ? "Confirmar cópia" : "Entrar na minha conta"}
         onCancel={() => setReview(false)}
         onConfirm={() =>

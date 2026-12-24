@@ -41,8 +41,8 @@ export function TournamentCard({
 }) {
   const t = (tournament ?? summary)!;
   const games =
-    tournament?.format === "league"
-      ? tournament.matches.length
+    t.format === "league"
+      ? (t.capacity * (t.capacity - 1)) / 2
       : t.capacity - 1;
   const done = tournament
     ? tournament.matches.filter((m) => m.status === "completed").length
@@ -131,8 +131,7 @@ export function TournamentCard({
         color={colors.muted}
         style={{ marginTop: tokens.spacing.xs }}
       >
-        {t.modality} ·{" "}
-        {tournament?.format === "league" ? "Pontos corridos" : "Mata-mata"}
+        {t.modality} · {t.format === "league" ? "Pontos corridos" : "Mata-mata"}
       </Text>
       <Text
         variant="caption"
@@ -415,12 +414,14 @@ export function CompetitionHeading({
 }
 
 export function TournamentTabs({
+  league = false,
   dense = false,
   id,
   active,
 }: {
   dense?: boolean;
   id: string;
+  league?: boolean;
   active: "lobby" | "bracket" | "stats";
 }) {
   const compact = useWindowDimensions().width < tokens.breakpoints.compact;
@@ -431,12 +432,12 @@ export function TournamentTabs({
         [
           { label: "Participantes", route: "lobby", icon: "people-outline" },
           {
-            label: "Chaveamento",
+            label: league ? "Rodadas" : "Chaveamento",
             route: "bracket",
             icon: "git-network-outline",
           },
           {
-            label: "Estatísticas",
+            label: league ? "Classificação" : "Estatísticas",
             route: "stats",
             icon: "stats-chart-outline",
           },

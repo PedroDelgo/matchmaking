@@ -9,9 +9,16 @@ import { tournamentFixture } from "../fixtures/tournaments";
 jest.mock("../../src/features/tournaments/remote/RemoteProvider", () => ({
   useRemoteTournaments: jest.fn(),
 }));
+let mockAccount: string | null = null;
+jest.mock("../../src/features/auth/AuthProvider", () => ({
+  useAuth: () => ({
+    session: mockAccount ? { user: { id: mockAccount } } : null,
+  }),
+}));
 const remote = jest.mocked(useRemoteTournaments);
 beforeEach(() => {
   jest.clearAllMocks();
+  mockAccount = null;
   remote.mockReturnValue({ client: null } as ReturnType<
     typeof useRemoteTournaments
   >);
@@ -58,6 +65,28 @@ test("authenticated arrival never imports until review and explicit confirmation
   );
 });
 
+test("a league copy must be reviewed again after switching accounts", async () => {
+  const tournament = {
+    ...tournamentFixture("draft", "local-league"),
+    format: "league" as const,
+  };
+  const copy = jest.fn();
+  remote.mockReturnValue({
+    client: { import: copy },
+    status: "success",
+    leagueVersion: 2,
+  } as unknown as ReturnType<typeof useRemoteTournaments>);
+  mockAccount = "first";
+  const ui = await render(<ImportTournament tournament={tournament} />);
+  await fireEvent.press(
+    ui.getByRole("button", { name: "Salvar na minha conta" }),
+  );
+  expect(ui.getByRole("button", { name: "Confirmar cópia" })).toBeTruthy();
+  mockAccount = "second";
+  await ui.rerender(<ImportTournament tournament={tournament} />);
+  expect(ui.queryByRole("button", { name: "Confirmar cópia" })).toBeNull();
+  expect(copy).not.toHaveBeenCalled();
+});
 test("Auth continuation accepts only known intents and existing local identities", () => {
   expect(
     authContinuation("import", "local-cup", ["local-cup"]).destination,

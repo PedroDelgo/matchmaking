@@ -82,7 +82,7 @@ export function standings(t: Tournament) {
       leaguePoints: 3 * wins + draws,
       position: 0,
       longestWinStreak,
-      winRate: played ? Math.round((100 * wins) / played) : 0,
+      winRate: played ? wins / played : 0,
     };
   });
   const compare = (a: (typeof rows)[number], b: (typeof rows)[number]) =>

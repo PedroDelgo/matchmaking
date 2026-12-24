@@ -38,6 +38,7 @@ test.each([4, 8] as const)("single round-robin for %i", (n) => {
     expect(players.size).toBe(n);
   }
   expect(pairs.size).toBe(t.matches.length);
+  expect(standings(t)[0].winRate).toBe(1);
   expect(standings(t)[0]).toMatchObject({
     leaguePoints: 3 * (n - 1),
     pointsFor: 2 * (n - 1),

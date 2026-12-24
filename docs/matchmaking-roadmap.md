@@ -1,6 +1,6 @@
 # Matchmaking | Roadmap de produto
 
-**Próxima decisão de Pedro** — avaliar as [sobreposições em 320 px](mm-007-web-homologation.md). Correção visual e pesquisa Refero aguardam autorização separada.
+**Próxima decisão de Pedro** — revisar os três pares de capturas da [MM-007A](mm-007a-mobile-overlap.md). Publicação depende de autorização.
 
 ## Base recuperada
 
@@ -16,7 +16,8 @@ A branch `feat/product-experience-phase5-2` encerrou a 5.2 em `cea4ec9`, 11 comm
 | MM-004 · P1 | MM-003 | Punk e Pedro | Registrar a escolha de direção visual por Pedro | Arena Compacta aprovada. Implementações autorizadas para 5.3A e 5.3B. |
 | MM-005 · P1 | [Plano 5.1](phase-5-product-experience-plan.md) e intro aprovada | Codex | Orientação, listas, continuidade e identidade conforme [5.2](phase-5-2-product-experience-continuity.md) | Implementada e documentada localmente em cea4ec9. Reaproveitar. |
 | MM-006 · P1 | MM-004 e MM-005 | Codex e Pedro | Conferir chave, ranking, sala e Home | Aprovadas e publicadas na main do GitHub — [5.3A](phase-5-3a-continuity.md) em 24b8c99 e [5.3B](phase-5-3b-continuity.md) em 62c309b. |
-| MM-007 · P2 | MM-006 e autorização de homologação | Codex e Pedro | Registrar resultados web por largura, papel e estado | [Homologação parcial](mm-007-web-homologation.md). Simulação aprovada em 390 px. Sobreposição em 320 px nos dois perfis. |
+| MM-007 · P2 | MM-006 e autorização de homologação | Codex e Pedro | Registrar resultados web por largura, papel e estado | [Resultado inicial](mm-007-web-homologation.md) parcial. Revalidação local na MM-007A aprovada nos quatro percursos simulados. |
+| MM-007A · P2 | MM-007 e pesquisa Refero | Codex e Pedro | Segundo confronto e quarta linha acima da barra antes de rolar em 320 px, mantendo 390 px | [Correção local](mm-007a-mobile-overlap.md) validada. Aguarda revisão visual. |
 
 ## Backlog
 

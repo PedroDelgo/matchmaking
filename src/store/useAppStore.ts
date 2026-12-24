@@ -1,3 +1,4 @@
+import { decide } from "../features/tournaments/engine/league";
 import { validateTournament } from "../features/tournaments/domain/validation";
 import { confirmParticipants } from "../features/tournaments/engine/participants";
 import { create } from "zustand";
@@ -17,6 +18,7 @@ import {
 } from "../features/tournaments/engine/tournament";
 
 export type Draft = {
+  format?: "league";
   name: string;
   modality: string;
   customModality: string;
@@ -53,6 +55,7 @@ type AppState = Persisted & {
     b: number,
     tie?: string,
   ) => void;
+  decideChampion: (id: string, pid: string) => void;
   deleteTournament: (id: string) => void;
 };
 
@@ -70,6 +73,7 @@ export function validatePersisted(v: unknown): v is Persisted {
     return false;
   const d = v.draft;
   if (
+    (d.format !== undefined && (d.format !== "league" || d.capacity === 16)) ||
     typeof d.name !== "string" ||
     typeof d.modality !== "string" ||
     typeof d.customModality !== "string" ||
@@ -87,7 +91,20 @@ export function validatePersisted(v: unknown): v is Persisted {
   });
 }
 
-const storageVersion = 1;
+const storageVersion = 2;
+export function compatible(version: unknown, state: unknown) {
+  if (!validatePersisted(state)) return false;
+  if (version === 1)
+    return (
+      state.draft.format === undefined &&
+      state.tournaments.every((t) => t.format === undefined)
+    );
+  return (
+    version === storageVersion &&
+    "schema" in state &&
+    state.schema === "local-formats"
+  );
+}
 let storageBlocked = false;
 const guardedStorage: StateStorage = {
   getItem: async (key) => {
@@ -96,11 +113,7 @@ const guardedStorage: StateStorage = {
     // Zustand treats a missing state in valid JSON as empty storage. Validate
     // the envelope first so hydration cannot overwrite the original contents.
     const envelope: unknown = JSON.parse(raw);
-    if (
-      !isObject(envelope) ||
-      envelope.version !== storageVersion ||
-      !validatePersisted(envelope.state)
-    )
+    if (!isObject(envelope) || !compatible(envelope.version, envelope.state))
       throw new Error("Dados locais inválidos ou incompatíveis.");
     return raw;
   },
@@ -156,6 +169,10 @@ export const useAppStore = create<AppState>()(
           modality: d.modality === "Outro" ? d.customModality : d.modality,
           capacity: d.capacity,
         });
+        if (d.format === "league") {
+          if (d.capacity === 16) throw new Error("Escolha 4 ou 8 vagas.");
+          t.format = "league";
+        }
         set({
           tournaments: [t, ...get().tournaments],
           draft: { ...emptyDraft },
@@ -211,6 +228,8 @@ export const useAppStore = create<AppState>()(
       start: (id) => replace(id, (t) => startTournament(t)),
       score: (id, mid, a, b, tie) =>
         replace(id, (t) => recordResult(t, mid, a, b, tie)),
+      decideChampion: (id, pid) =>
+        replace(id, (t) => decide(t, pid, new Date().toISOString())),
       deleteTournament: (id) =>
         set({ tournaments: get().tournaments.filter((t) => t.id !== id) }),
     }),
@@ -220,11 +239,18 @@ export const useAppStore = create<AppState>()(
       skipHydration: true,
       storage: createJSONStorage(() => guardedStorage),
       partialize: (s) => ({
+        schema: "local-formats" as const,
         tournaments: s.tournaments,
         profile: s.profile,
         draft: s.draft,
       }),
-      migrate: () => {
+      migrate: (state, version) => {
+        if (
+          version === 1 &&
+          compatible(version, state) &&
+          validatePersisted(state)
+        )
+          return { ...state, schema: "local-formats" as const };
         throw new Error("Versão dos dados incompatível.");
       },
       merge: (persisted, current) => {

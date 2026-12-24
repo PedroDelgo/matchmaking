@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { View, ScrollView, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { participantLabel as name } from "../features/tournaments/domain/labels";
+import type { useTournament } from "../features/tournaments/useTournament";
+import { RemoteTournamentNotice } from "../components/RemoteTournamentNotice";
 import { Shell } from "../components/Shell";
 import {
   Button,
@@ -17,20 +19,24 @@ import { useAppStore } from "../store/useAppStore";
 import { standings, finalists } from "../features/tournaments/engine/league";
 import type { Tournament, Match } from "../features/tournaments/domain/types";
 
+type Source = ReturnType<typeof useTournament>;
 const row = { flexDirection: "row", alignItems: "center", gap: 6 } as const;
 
 function Result({
   t,
   m,
+  source,
   close,
 }: {
   t: Tournament;
   m: Match;
-  close: (saved: boolean) => void;
+  source: Source;
+  close: (saved?: Tournament) => void;
 }) {
   const [a, setA] = useState(String(m.score1 ?? "")),
     [b, setB] = useState(String(m.score2 ?? "")),
     [error, setError] = useState("");
+  const [revision] = useState(source.revision);
   const edit = m.status === "completed";
   return (
     <Panel style={{ padding: 14, gap: 14 }}>
@@ -63,21 +69,32 @@ function Result({
           ? " A classificação será recalculada. Os outros placares serão mantidos."
           : ""}
       </Text>
+      {revision !== source.revision && (
+        <Notice message="A liga mudou. Cancele e confira o placar atualizado." />
+      )}
       {!!error && <Notice tone="error" message={error} />}
       <Button
         label={edit ? "Salvar correção" : "Salvar resultado"}
-        onPress={() => {
+        disabled={source.busy || source.pending || revision !== source.revision}
+        onPress={async () => {
           if (![a, b].every((v) => /^\d+$/.test(v)))
             return setError("Informe dois placares inteiros não negativos.");
           try {
-            useAppStore.getState().score(t.id, m.id, Number(a), Number(b));
-            close(true);
+            close(
+              await source.score(
+                m.id,
+                Number(a),
+                Number(b),
+                undefined,
+                revision,
+              ),
+            );
           } catch (e) {
             setError((e as Error).message);
           }
         }}
       />
-      <Button label="Cancelar" variant="ghost" onPress={() => close(false)} />
+      <Button label="Cancelar" variant="ghost" onPress={() => close()} />
     </Panel>
   );
 }
@@ -193,10 +210,12 @@ function Table({ t }: { t: Tournament }) {
 
 export function LeagueScreen({
   t,
+  source,
   table = false,
   game,
 }: {
   t: Tournament;
+  source: Source;
   table?: boolean;
   game?: string;
 }) {
@@ -208,11 +227,13 @@ export function LeagueScreen({
   );
   const [editing, setEditing] = useState(game),
     [choice, choose] = useState("");
-  const match = t.matches.find((m) => m.id === editing);
+  const [failure, setFailure] = useState("");
+  const disabled = source.pending || source.busy;
+  const match = source.canManage && t.matches.find((m) => m.id === editing);
   const leaders = finalists(t),
     done = t.matches.filter((m) => m.status === "completed").length;
   const tied = leaders.length > 1 && !t.championId;
-  const lobby = () => router.push(`/tournament/${t.id}/lobby`);
+  const lobby = () => router.push(source.href("lobby"));
   if (t.status === "draft")
     return (
       <Shell>
@@ -222,6 +243,24 @@ export function LeagueScreen({
   return (
     <Shell>
       <View style={{ gap: 12 }}>
+        {source.cloud && (
+          <>
+            <RemoteTournamentNotice
+              source={source}
+              dense
+              onRetryConfirmed={() => setEditing(undefined)}
+            />
+            <Text variant="caption">
+              Na nuvem ·{" "}
+              {source.canManage
+                ? "Organizador"
+                : source.access?.role === "participant"
+                  ? "Participante · Somente leitura"
+                  : "Espectador · Somente leitura"}
+            </Text>
+          </>
+        )}
+        {!!failure && <Notice tone="error" message={failure} />}
         <View
           style={[row, { justifyContent: "space-between", flexWrap: "wrap" }]}
         >
@@ -240,14 +279,13 @@ export function LeagueScreen({
           <Result
             key={match.id}
             t={t}
+            source={source}
             m={match}
             close={(saved) => {
               setEditing(undefined);
               choose("");
               if (saved) {
-                const updated = useAppStore
-                  .getState()
-                  .tournaments.find((u) => u.id === t.id)!;
+                const updated = saved;
                 if (finalists(updated).length) setTab(true);
                 else if (
                   match.status === "ready" &&
@@ -281,7 +319,10 @@ export function LeagueScreen({
                 </Text>
               </Panel>
             )}
-            {tied && tab && (
+            {tied && tab && !source.canManage && (
+              <Notice message="Empate na liderança. Aguarde a decisão do organizador." />
+            )}
+            {tied && tab && source.canManage && (
               <Panel style={{ padding: 14, gap: 8 }}>
                 <Text variant="heading">Empate na liderança</Text>
                 <Text>
@@ -312,10 +353,25 @@ export function LeagueScreen({
                 </View>
                 <Button
                   label="Confirmar campeão"
-                  disabled={!leaders.some((p) => p.participantId === choice)}
-                  onPress={() =>
-                    useAppStore.getState().decideChampion(t.id, choice)
+                  disabled={
+                    disabled || !leaders.some((p) => p.participantId === choice)
                   }
+                  onPress={async () => {
+                    setFailure("");
+                    try {
+                      if (source.cloud)
+                        await source.client!.mutate(
+                          source.id,
+                          "decide_league_title",
+                          { participantId: choice },
+                          source.revision,
+                        );
+                      else useAppStore.getState().decideChampion(t.id, choice);
+                      choose("");
+                    } catch (e) {
+                      setFailure((e as Error).message);
+                    }
+                  }}
                 />
               </Panel>
             )}
@@ -372,9 +428,22 @@ export function LeagueScreen({
                       <InteractiveCard
                         key={m.id}
                         accessibilityLabel={
-                          (ready ? "Registrar " : "Corrigir ") + a + " × " + b
+                          (source.canManage
+                            ? ready
+                              ? "Registrar "
+                              : "Corrigir "
+                            : "") +
+                          a +
+                          " × " +
+                          b +
+                          " · " +
+                          score
                         }
-                        onPress={() => setEditing(m.id)}
+                        disabled={!source.canManage || disabled}
+                        accessibilityRole={source.canManage ? "button" : "text"}
+                        onPress={() => {
+                          if (source.canManage) setEditing(m.id);
+                        }}
                         style={{ padding: 12, gap: 6 }}
                       >
                         <View style={row}>
@@ -398,15 +467,21 @@ export function LeagueScreen({
                           color={colors.primaryDark}
                           style={{ textAlign: "center" }}
                         >
-                          {ready
-                            ? "Registrar resultado"
-                            : (m.winnerId ? "Finalizado" : "Empate") +
-                              " · Corrigir"}
+                          {!source.canManage
+                            ? ready
+                              ? "A disputar"
+                              : m.winnerId
+                                ? "Finalizado"
+                                : "Empate"
+                            : ready
+                              ? "Registrar resultado"
+                              : (m.winnerId ? "Finalizado" : "Empate") +
+                                " · Corrigir"}
                         </Text>
                       </InteractiveCard>
                     );
                   })}
-                {tied && (
+                {tied && source.canManage && (
                   <Button
                     label="Decidir campeão"
                     onPress={() => setTab(true)}

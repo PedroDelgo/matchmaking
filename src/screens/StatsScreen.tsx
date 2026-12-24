@@ -44,8 +44,19 @@ export function StatsScreen() {
         )}
       </Shell>
     );
-  if (!source.cloud && t.format === "league")
-    return <LeagueScreen key={t.id} t={t} table />;
+  if (t.format === "league")
+    return (
+      <LeagueScreen
+        source={source}
+        key={
+          source.cloud
+            ? source.client?.userId + ":" + source.id + ":" + source.revision
+            : t.id
+        }
+        t={t}
+        table
+      />
+    );
   const stats = getTournamentStats(t),
     ranking = getRanking(t),
     player = ranking.find((p) => p.participantId === selected);

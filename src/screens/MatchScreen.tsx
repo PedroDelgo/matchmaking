@@ -126,8 +126,19 @@ export function MatchScreen() {
         )}
       </Shell>
     );
-  if (!source.cloud && t.format === "league")
-    return <LeagueScreen key={t.id} t={t} game={id} />;
+  if (t.format === "league")
+    return (
+      <LeagueScreen
+        source={source}
+        key={
+          source.cloud
+            ? source.client?.userId + ":" + source.id + ":" + source.revision
+            : t.id
+        }
+        t={t}
+        game={id}
+      />
+    );
   return (
     <MatchContent
       key={`${source.cloud ? source.client?.userId : "local"}:${source.id}:${id}`}

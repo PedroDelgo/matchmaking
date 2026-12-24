@@ -223,8 +223,18 @@ export function BracketScreen() {
       </Shell>
     );
 
-  if (!source.cloud && t.format === "league")
-    return <LeagueScreen key={t.id} t={t} />;
+  if (t.format === "league")
+    return (
+      <LeagueScreen
+        source={source}
+        key={
+          source.cloud
+            ? source.client?.userId + ":" + source.id + ":" + source.revision
+            : t.id
+        }
+        t={t}
+      />
+    );
   const activeRound = t.rounds.findIndex((r) => r.status === "active");
   const defaultRound =
     activeRound >= 0 ? activeRound : Math.max(0, t.rounds.length - 1);

@@ -43,6 +43,10 @@ function InviteManagerBody({
   status = "draft",
 }: Props) {
   const remote = useRemoteTournaments();
+  const competition =
+    remote.details?.[tournamentId]?.data?.tournament.format === "league"
+      ? "liga"
+      : "chave";
   const { client } = remote;
   const sync = remote.syncById?.[tournamentId];
   const [invites, setInvites] = useState<InvitationSummary[]>([]),
@@ -286,9 +290,9 @@ function InviteManagerBody({
       <Panel style={{ gap: 12, marginBottom: 24 }}>
         <Text variant="heading">Você acompanha esta disputa</Text>
         <Text color={colors.muted}>
-          Só o organizador altera participantes, chave e resultados. A conexão
-          acompanha as alterações confirmadas; você também pode atualizar
-          manualmente.
+          Só o organizador altera participantes, {competition} e resultados. A
+          conexão acompanha as alterações confirmadas; você também pode
+          atualizar manualmente.
         </Text>
         {error ? <Notice tone="error" message={error} /> : null}
         <Button
@@ -346,7 +350,8 @@ function InviteManagerBody({
       </View>
       {status !== "draft" ? (
         <Text variant="caption" color={colors.muted}>
-          A chave já começou. Novos convites permitem somente acompanhar.
+          A {competition} já começou. Novos convites permitem somente
+          acompanhar.
         </Text>
       ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
@@ -527,8 +532,8 @@ function InviteManagerBody({
           ))
         ) : (
           <Text color={colors.muted}>
-            Ninguém entrou por convite ainda. Espectadores não ocupam vagas na
-            chave.
+            Ninguém entrou por convite ainda. Espectadores não ocupam vagas na{" "}
+            {competition}.
           </Text>
         )}
       </View>

@@ -221,7 +221,7 @@ export function LobbyScreen() {
         </View>
       ) : (
         <PageHeading
-          eyebrow={`${t.modality} / MATA-MATA`}
+          eyebrow={`${t.modality} / ${t.format === "league" ? "PONTOS CORRIDOS" : "MATA-MATA"}`}
           title={t.name}
           description={
             source.cloud
@@ -247,7 +247,12 @@ export function LobbyScreen() {
       {!source.cloud && showImport === "1" ? (
         <ImportTournament key={`${t.id}:return`} tournament={t} />
       ) : null}
-      <TournamentTabs dense={dense} id={id} active="lobby" />
+      <TournamentTabs
+        league={t.format === "league"}
+        dense={dense}
+        id={id}
+        active="lobby"
+      />
       {!dense && created === "1" && t.status === "draft" && (
         <View style={{ marginBottom: 20 }}>
           <Notice

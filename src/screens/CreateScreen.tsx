@@ -345,7 +345,7 @@ export function CreateScreen() {
             </Panel>
           )}
           {draft.step === 2 && (
-            <Panel style={{ gap: 24 }}>
+            <Panel style={{ gap: 14, padding: 16 }}>
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 16 }}
               >
@@ -382,7 +382,7 @@ export function CreateScreen() {
                   style={{
                     flexDirection: "row",
                     justifyContent: "space-between",
-                    paddingTop: 16,
+                    paddingTop: 8,
                     borderTopWidth: 1,
                     borderTopColor: colors.border,
                   }}
@@ -392,6 +392,21 @@ export function CreateScreen() {
                 </View>
               ))}
               <View style={{ gap: 12 }}>
+                <View
+                  style={{
+                    gap: 4,
+                    backgroundColor: colors.background,
+                    padding: 12,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text variant="label">Placar e desempate</Text>
+                  <Text>
+                    Registre os pontos de cada participante. Quem fizer mais
+                    pontos avança. Em caso de empate, resolva pelo critério da
+                    modalidade e selecione manualmente o vencedor.
+                  </Text>
+                </View>
                 <Text variant="heading">Onde deseja salvar?</Text>
                 <View
                   style={{ flexDirection: compact ? "column" : "row", gap: 12 }}

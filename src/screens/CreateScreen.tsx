@@ -8,7 +8,6 @@ import {
   Panel,
   Field,
   Icon,
-  Chip,
   Progress,
   Notice,
   ConfirmDialog,
@@ -27,7 +26,7 @@ import { localStorageAdapter } from "../store/storage";
 export function CreateScreen() {
   const { client } = useRemoteTournaments(),
     auth = useAuth();
-  const [destination, setDestination] = useState("local"),
+  const [preferred, setDestination] = useState("local"),
     [pendingCreation, setPendingCreation] = useState(false),
     submitting = useRef(false);
   useEffect(() => {
@@ -56,6 +55,7 @@ export function CreateScreen() {
       active = false;
     };
   }, []);
+  const [error, setError] = useState("");
   const choose = (value: string) => {
     setError("");
     setDestination(value);
@@ -71,8 +71,11 @@ export function CreateScreen() {
     update = useAppStore((s) => s.updateDraft),
     create = useAppStore((s) => s.create),
     reset = useAppStore((s) => s.resetDraft);
-  const [error, setError] = useState(""),
-    [discard, setDiscard] = useState(false),
+  const league = draft.format === "league",
+    destination = league ? "local" : preferred;
+  const rounds = league ? draft.capacity - 1 : Math.log2(draft.capacity),
+    games = league ? (draft.capacity * rounds) / 2 : draft.capacity - 1;
+  const [discard, setDiscard] = useState(false),
     [busy, setBusy] = useState(false);
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const { desktop: wide, compact } = useResponsiveLayout();
@@ -301,44 +304,56 @@ export function CreateScreen() {
           )}
           {draft.step === 1 && (
             <Panel style={{ gap: 14, padding: 16 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: 6,
-                }}
-              >
-                <Text variant="heading">Mata-mata</Text>
-                <Chip label="Selecionado ✓" tone="orange" />
-              </View>
-              <Text color={colors.muted}>
-                Eliminação direta. Quem vence avança até a final.
-              </Text>
-              <Text variant="label">Vagas</Text>
-              <View style={{ flexDirection: "row", gap: 12 }}>
-                {([4, 8, 16] as const).map((capacity) => (
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                {["Mata-mata", "Pontos corridos"].map((label, i) => (
                   <Button
-                    key={capacity}
-                    label={`${capacity}`}
-                    variant={
-                      draft.capacity === capacity ? "primary" : "outline"
-                    }
-                    accessibilityState={{
-                      selected: draft.capacity === capacity,
+                    key={label}
+                    label={label}
+                    variant={league === !!i ? "secondary" : "outline"}
+                    accessibilityState={{ selected: league === !!i }}
+                    style={{ flex: i ? 1.35 : 1, paddingHorizontal: 2 }}
+                    onPress={() => {
+                      if (i) choose("local");
+                      update({
+                        format: i ? "league" : undefined,
+                        capacity:
+                          i && draft.capacity === 16 ? 8 : draft.capacity,
+                      });
                     }}
-                    onPress={() => update({ capacity })}
-                    style={{ flex: 1 }}
                   />
                 ))}
               </View>
+              <Text color={colors.muted}>
+                {league
+                  ? "Turno único. Todos se enfrentam uma vez."
+                  : "Eliminação direta. Quem vence avança até a final."}
+              </Text>
+              <Text variant="label">Vagas</Text>
+              <View style={{ flexDirection: "row", gap: 12 }}>
+                {([4, 8, 16] as const)
+                  .filter((n) => !league || n !== 16)
+                  .map((capacity) => (
+                    <Button
+                      key={capacity}
+                      label={`${capacity}`}
+                      variant={
+                        draft.capacity === capacity ? "primary" : "outline"
+                      }
+                      accessibilityState={{
+                        selected: draft.capacity === capacity,
+                      }}
+                      onPress={() => update({ capacity })}
+                      style={{ flex: 1 }}
+                    />
+                  ))}
+              </View>
               <Text style={{ fontFamily: fonts.semibold }}>
-                {Math.log2(draft.capacity)} rodadas · {draft.capacity - 1}{" "}
-                partidas · 1 campeão
+                {rounds} rodadas · {games} partidas · 1 campeão
               </Text>
               <Text variant="caption" color={colors.muted}>
-                Os confrontos serão sorteados com a sala completa.
+                {league
+                  ? "Somente neste dispositivo · Sem nuvem"
+                  : "Os confrontos serão sorteados com a sala completa."}
               </Text>
             </Panel>
           )}
@@ -370,10 +385,13 @@ export function CreateScreen() {
                 </View>
               </View>
               {[
-                ["Formato", "Mata-mata"],
+                [
+                  "Formato",
+                  league ? "Pontos corridos · Turno único" : "Mata-mata",
+                ],
                 ["Participantes", `${draft.capacity} vagas`],
-                ["Rodadas", `${Math.log2(draft.capacity)}`],
-                ["Partidas previstas", `${draft.capacity - 1}`],
+                ["Rodadas", `${rounds}`],
+                ["Partidas previstas", `${games}`],
               ].map(([a, b]) => (
                 <View
                   key={a}
@@ -400,54 +418,71 @@ export function CreateScreen() {
                 >
                   <Text variant="label">Placar e desempate</Text>
                   <Text>
-                    Registre os pontos de cada participante. Quem fizer mais
-                    pontos avança. Em caso de empate, resolva pelo critério da
-                    modalidade e selecione manualmente o vencedor.
+                    {league ? (
+                      "Vitória 3 · Empate 1 · Derrota 0. Classificação por pontos de liga, saldo e pontos marcados. Se os líderes continuarem empatados ao final, o organizador escolhe o campeão."
+                    ) : (
+                      <>
+                        Registre os pontos de cada participante. Quem fizer mais
+                        pontos avança. Em caso de empate, resolva pelo critério
+                        da modalidade e selecione manualmente o vencedor.
+                      </>
+                    )}
                   </Text>
                 </View>
-                <Text variant="heading">Onde deseja salvar?</Text>
-                <View
-                  style={{ flexDirection: compact ? "column" : "row", gap: 12 }}
-                >
-                  <SelectionCard
-                    label="Neste dispositivo"
-                    icon="phone-portrait-outline"
-                    selected={destination === "local"}
-                    onPress={() => choose("local")}
-                    style={{ flex: 1 }}
-                  />
-                  <SelectionCard
-                    label="Na minha conta"
-                    icon="cloud-outline"
-                    selected={destination === "cloud"}
-                    onPress={() => choose("cloud")}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-                <Notice
-                  message={
-                    destination === "local"
-                      ? "O campeonato será salvo neste dispositivo. Sem login e disponível offline."
-                      : (cloudBlock ??
-                        "O campeonato será salvo no servidor da sua conta e poderá ser aberto em outras sessões. A criação depende de confirmação online.")
-                  }
-                />
-                {destination === "cloud" && !auth.session ? (
-                  <Button
-                    label="Entrar e continuar criação"
-                    variant="outline"
-                    onPress={() => router.push("/auth/sign-in?returnTo=create")}
-                  />
-                ) : null}
-                {destination === "cloud" && auth.session && !cloudBlock ? (
-                  <Text variant="caption">
-                    Conta: {auth.profile?.nickname ?? "Sua conta"}
-                  </Text>
-                ) : null}
+                {league ? (
+                  <Notice message="Somente neste dispositivo. Criação e cópia na nuvem indisponíveis para pontos corridos." />
+                ) : (
+                  <>
+                    <Text variant="heading">Onde deseja salvar?</Text>
+                    <View
+                      style={{
+                        flexDirection: compact ? "column" : "row",
+                        gap: 12,
+                      }}
+                    >
+                      <SelectionCard
+                        label="Neste dispositivo"
+                        icon="phone-portrait-outline"
+                        selected={destination === "local"}
+                        onPress={() => choose("local")}
+                        style={{ flex: 1 }}
+                      />
+                      <SelectionCard
+                        label="Na minha conta"
+                        icon="cloud-outline"
+                        selected={destination === "cloud"}
+                        onPress={() => choose("cloud")}
+                        style={{ flex: 1 }}
+                      />
+                    </View>
+                    <Notice
+                      message={
+                        destination === "local"
+                          ? "O campeonato será salvo neste dispositivo. Sem login e disponível offline."
+                          : (cloudBlock ??
+                            "O campeonato será salvo no servidor da sua conta e poderá ser aberto em outras sessões. A criação depende de confirmação online.")
+                      }
+                    />
+                    {destination === "cloud" && !auth.session ? (
+                      <Button
+                        label="Entrar e continuar criação"
+                        variant="outline"
+                        onPress={() =>
+                          router.push("/auth/sign-in?returnTo=create")
+                        }
+                      />
+                    ) : null}
+                    {destination === "cloud" && auth.session && !cloudBlock ? (
+                      <Text variant="caption">
+                        Conta: {auth.profile?.nickname ?? "Sua conta"}
+                      </Text>
+                    ) : null}
+                  </>
+                )}
               </View>
             </Panel>
           )}
-          {pendingCreation && client ? (
+          {!league && pendingCreation && client ? (
             <View style={{ gap: 12, marginTop: 16 }}>
               <Notice message="Há uma criação sem confirmação. Retome os dados da tentativa anterior para conferir o campeonato antes de criar outro." />
               <Button
@@ -515,7 +550,7 @@ export function CreateScreen() {
               color={colors.muted}
               style={{ marginTop: 12, textAlign: "center" }}
             >
-              Em breve · Pontos corridos e Fase de grupos
+              Em breve · Fase de grupos
             </Text>
           )}
           <Text

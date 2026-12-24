@@ -1,6 +1,6 @@
 # Matchmaking | Roadmap de produto
 
-**Próxima decisão de Pedro** — avaliar a proposta MM-009 para foco no login inválido. O [fechamento web](mm-008-phase5-closeout.md) prioriza o navegador em dimensões móveis.
+**Próxima decisão de Pedro** — revisar as capturas da [MM-009](mm-009-login-error-focus.md). Publicação e qualquer trabalho seguinte dependem de aprovação.
 
 ## Base recuperada
 
@@ -18,8 +18,8 @@ A branch `feat/product-experience-phase5-2` encerrou a 5.2 em `cea4ec9`, 11 comm
 | MM-006 · P1 | MM-004 e MM-005 | Codex e Pedro | Conferir chave, ranking, sala e Home | Aprovadas e publicadas na main do GitHub — [5.3A](phase-5-3a-continuity.md) em 24b8c99 e [5.3B](phase-5-3b-continuity.md) em 62c309b. |
 | MM-007 · P2 | MM-006 e autorização de homologação | Codex e Pedro | Registrar resultados web por largura, papel e estado | [Resultado inicial](mm-007-web-homologation.md) parcial. Publicada com a MM-007A em b34105d. Os quatro percursos simulados passaram após a correção. |
 | MM-007A · P2 | MM-007 e pesquisa Refero | Codex e Pedro | Segundo confronto e quarta linha acima da barra antes de rolar em 320 px, mantendo 390 px | [Correção](mm-007a-mobile-overlap.md) aprovada por Pedro e publicada em b34105d. |
-| MM-008 · P1 | MM-007A | Codex | [Conciliar UX01 a UX13 e limites web](mm-008-phase5-closeout.md) | Fechamento documental local. Seis itens verificados, quatro parciais e três pendentes. |
-| MM-009 · P1 | Aprovação separada | Codex e Pedro | UX09 no navegador móvel. Focar o primeiro campo inválido mantendo a descrição do erro | Proposta. Sem implementação. |
+| MM-008 · P1 | MM-007A | Codex | [Conciliar UX01 a UX13 e limites web](mm-008-phase5-closeout.md) | Publicado em f5b4fd3. Na data do fechamento, seis itens verificados, quatro parciais e três pendentes. |
+| MM-009 · P1 | MM-008 e pesquisa Refero | Codex e Pedro | UX09 no login web. Focar o primeiro campo inválido mantendo a descrição do erro | [Verificado localmente](mm-009-login-error-focus.md) em 320 e 390 px. Aguarda revisão. |
 
 ## Backlog
 

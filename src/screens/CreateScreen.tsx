@@ -75,6 +75,18 @@ export function CreateScreen() {
     [busy, setBusy] = useState(false);
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const { desktop: wide, compact } = useResponsiveLayout();
+  const stepTop = useRef<React.ComponentRef<typeof View>>(null);
+  const formatStep = draft.step === 1;
+  useEffect(() => {
+    const node = stepTop.current;
+    if (
+      Platform.OS === "web" &&
+      node &&
+      "scrollIntoView" in node &&
+      typeof node.scrollIntoView === "function"
+    )
+      node.scrollIntoView({ block: "start" });
+  }, [draft.step]);
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== "android") return;
@@ -162,12 +174,15 @@ export function CreateScreen() {
   };
   return (
     <Shell>
-      <View style={{ maxWidth: 920, width: "100%", alignSelf: "center" }}>
+      <View
+        ref={stepTop}
+        style={{ maxWidth: 920, width: "100%", alignSelf: "center" }}
+      >
         <Button
           label="Voltar"
           icon="arrow-back"
           variant="ghost"
-          style={{ alignSelf: "flex-start", marginBottom: 16 }}
+          style={{ alignSelf: "flex-start", marginBottom: formatStep ? 4 : 16 }}
           onPress={() => {
             if (draft.step > 0) {
               Keyboard.dismiss();
@@ -181,7 +196,7 @@ export function CreateScreen() {
             flexDirection: "row",
             justifyContent: "space-between",
             alignItems: "center",
-            marginBottom: 24,
+            marginBottom: formatStep ? 8 : 24,
           }}
         >
           <Text variant="label" color={colors.primaryDark}>
@@ -191,7 +206,13 @@ export function CreateScreen() {
             Etapa {draft.step + 1} de 3
           </Text>
         </View>
-        <View style={{ flexDirection: "row", gap: 12, marginBottom: 32 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 12,
+            marginBottom: formatStep ? 12 : 32,
+          }}
+        >
           {["Identidade", "Formato", "Revisão"].map((step, i) => (
             <View key={step} style={{ flex: 1, gap: 9 }}>
               <Progress value={draft.step >= i ? 1 : 0} />
@@ -208,8 +229,8 @@ export function CreateScreen() {
           <Text
             variant="display"
             style={{
-              fontSize: wide ? 54 : 40,
-              lineHeight: wide ? 58 : 44,
+              fontSize: wide ? 54 : formatStep ? 28 : 40,
+              lineHeight: wide ? 58 : formatStep ? 32 : 44,
               marginBottom: 10,
             }}
           >
@@ -221,15 +242,13 @@ export function CreateScreen() {
               ][draft.step]
             }
           </Text>
-          <Text color={colors.muted} style={{ marginBottom: 28 }}>
-            {
-              [
-                "Toda grande rivalidade começa com uma ideia.",
-                "Escolha o caminho até o pódio.",
-                "Confira os detalhes. Depois é só reunir a galera.",
-              ][draft.step]
-            }
-          </Text>
+          {!formatStep && (
+            <Text color={colors.muted} style={{ marginBottom: 28 }}>
+              {draft.step === 0
+                ? "Toda grande rivalidade começa com uma ideia."
+                : "Confira os detalhes. Depois é só reunir a galera."}
+            </Text>
+          )}
           {draft.step === 0 && (
             <Panel style={{ gap: 28 }}>
               <Field
@@ -283,122 +302,47 @@ export function CreateScreen() {
             </Panel>
           )}
           {draft.step === 1 && (
-            <View style={{ gap: 24 }}>
-              <Panel
-                style={{ borderColor: colors.primary, borderWidth: 2, gap: 12 }}
+            <Panel style={{ gap: 14, padding: 16 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 6,
+                }}
               >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <Icon name="git-network-outline" size={28} />
-                  <Chip label="Selecionado ✓" tone="orange" />
-                </View>
                 <Text variant="heading">Mata-mata</Text>
-                <Text color={colors.muted}>
-                  Eliminação direta. Quem vence avança, até restar um campeão.
-                </Text>
-                <View
-                  accessible
-                  accessibilityLabel="Dois confrontos levam à final e a um campeão"
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    paddingTop: 8,
-                  }}
-                >
-                  <View style={{ gap: 6 }}>
-                    {[0, 1].map((i) => (
-                      <View
-                        key={i}
-                        style={{
-                          height: 8,
-                          width: 42,
-                          backgroundColor: colors.primarySoft,
-                          borderLeftWidth: 3,
-                          borderLeftColor: colors.primary,
-                        }}
-                      />
-                    ))}
-                  </View>
-                  <Icon name="chevron-forward" color={colors.muted} size={16} />
-                  <View
-                    style={{
-                      height: 12,
-                      width: 42,
-                      backgroundColor: colors.primary,
-                      borderRadius: 2,
+                <Chip label="Selecionado ✓" tone="orange" />
+              </View>
+              <Text color={colors.muted}>
+                Eliminação direta. Quem vence avança até a final.
+              </Text>
+              <Text variant="label">Vagas</Text>
+              <View style={{ flexDirection: "row", gap: 12 }}>
+                {([4, 8, 16] as const).map((capacity) => (
+                  <Button
+                    key={capacity}
+                    label={`${capacity}`}
+                    variant={
+                      draft.capacity === capacity ? "primary" : "outline"
+                    }
+                    accessibilityState={{
+                      selected: draft.capacity === capacity,
                     }}
+                    onPress={() => update({ capacity })}
+                    style={{ flex: 1 }}
                   />
-                  <Icon name="chevron-forward" color={colors.muted} size={16} />
-                  <Icon name="trophy-outline" color={colors.primaryDark} />
-                </View>
-              </Panel>
-              <View style={{ flexDirection: wide ? "row" : "column", gap: 12 }}>
-                {["Pontos corridos", "Fase de grupos"].map((f) => (
-                  <Panel
-                    key={f}
-                    accessibilityState={{ disabled: true }}
-                    style={{ flex: 1, gap: 8, opacity: 0.65 }}
-                  >
-                    <Chip label="Em breve" />
-                    <Text variant="heading">{f}</Text>
-                    <Text variant="caption">
-                      {f === "Pontos corridos"
-                        ? "Todos enfrentam todos."
-                        : "Grupos seguidos de eliminação."}
-                    </Text>
-                  </Panel>
                 ))}
               </View>
-              <Panel style={{ gap: 20 }}>
-                <Text variant="heading">Quantas pessoas vão jogar?</Text>
-                <View style={{ flexDirection: "row", gap: 12 }}>
-                  {([4, 8, 16] as const).map((capacity) => (
-                    <Button
-                      key={capacity}
-                      label={`${capacity}`}
-                      variant={
-                        draft.capacity === capacity ? "primary" : "outline"
-                      }
-                      accessibilityState={{
-                        selected: draft.capacity === capacity,
-                      }}
-                      onPress={() => update({ capacity })}
-                      style={{ flex: 1 }}
-                    />
-                  ))}
-                </View>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    gap: 16,
-                    alignItems: "center",
-                    padding: 16,
-                    backgroundColor: colors.background,
-                    borderRadius: 8,
-                  }}
-                >
-                  <Icon
-                    name="trophy-outline"
-                    size={28}
-                    color={colors.primaryDark}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text>
-                      {Math.log2(draft.capacity)} rodadas · {draft.capacity - 1}{" "}
-                      partidas · 1 campeão
-                    </Text>
-                    <Text variant="caption" color={colors.muted}>
-                      Os confrontos serão sorteados com a sala completa.
-                    </Text>
-                  </View>
-                </View>
-              </Panel>
-            </View>
+              <Text style={{ fontFamily: fonts.semibold }}>
+                {Math.log2(draft.capacity)} rodadas · {draft.capacity - 1}{" "}
+                partidas · 1 campeão
+              </Text>
+              <Text variant="caption" color={colors.muted}>
+                Os confrontos serão sorteados com a sala completa.
+              </Text>
+            </Panel>
           )}
           {draft.step === 2 && (
             <Panel style={{ gap: 24 }}>
@@ -526,7 +470,7 @@ export function CreateScreen() {
               flexDirection: compact ? "column-reverse" : "row",
               gap: 12,
               justifyContent: "space-between",
-              marginTop: 24,
+              marginTop: formatStep ? 12 : 24,
             }}
           >
             <Button
@@ -545,6 +489,15 @@ export function CreateScreen() {
               />
             )}
           </View>
+          {formatStep && (
+            <Text
+              variant="caption"
+              color={colors.muted}
+              style={{ marginTop: 12, textAlign: "center" }}
+            >
+              Em breve · Pontos corridos e Fase de grupos
+            </Text>
+          )}
           <Text
             variant="caption"
             color={colors.muted}

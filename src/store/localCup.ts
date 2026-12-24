@@ -60,6 +60,12 @@ export function validCup(t: Tournament) {
     const { cup, ...base } = t;
     if (
       !cup ||
+      !Array.isArray(t.matches) ||
+      !Array.isArray(t.rounds) ||
+      !Array.isArray(t.drawOrder) ||
+      !Array.isArray(cup.groups) ||
+      cup.bracket === null ||
+      cup.retained === null ||
       t.capacity === 4 ||
       t.format !== undefined ||
       t.decision !== undefined ||
@@ -81,9 +87,9 @@ export function validCup(t: Tournament) {
         !t.matches.length &&
         !t.rounds.length &&
         !t.drawOrder.length &&
-        !t.startedAt &&
-        !t.completedAt &&
-        !t.championId
+        t.startedAt === undefined &&
+        t.completedAt === undefined &&
+        t.championId === undefined
       );
     if (
       !t.startedAt ||
@@ -103,7 +109,9 @@ export function validCup(t: Tournament) {
       const g = p.games;
       if (
         !same(p, { games: g, order: p.order }) ||
-        g.cup ||
+        p.order === null ||
+        g.cup !== undefined ||
+        g.createdAt !== t.createdAt ||
         g.decision ||
         g.format !== "league" ||
         g.capacity !== 4 ||
@@ -130,7 +138,16 @@ export function validCup(t: Tournament) {
     const b = cup.bracket ?? cup.retained;
     if (b) {
       if (
-        b.cup ||
+        b.cup !== undefined ||
+        b.modality !== t.modality ||
+        b.name !== t.name ||
+        b.createdAt !== t.createdAt ||
+        typeof b.startedAt !== "string" ||
+        !Number.isFinite(Date.parse(b.startedAt)) ||
+        (b.championId
+          ? typeof b.completedAt !== "string" ||
+            !Number.isFinite(Date.parse(b.completedAt))
+          : b.completedAt !== undefined) ||
         b.format ||
         b.id !== t.id + "-pool-0-ko" ||
         b.capacity !== t.capacity / 2 ||

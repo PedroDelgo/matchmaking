@@ -88,6 +88,13 @@ test("league writes require a current compatible list for this account", async (
   await check();
   await client.list();
   expect(client.getSnapshot().leagueVersion).toBe(2);
+  const localCup = {
+    ...createTournament({ ...input, capacity: 8 }),
+    cup: { groups: [] },
+  };
+  expect(() => client.create(localCup)).toThrow();
+  await expect(client.import(localCup)).rejects.toThrow();
+  expect(request).toHaveBeenCalledTimes(2);
   await client.list();
   await check();
   expect(request).toHaveBeenCalledTimes(3);

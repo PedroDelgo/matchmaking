@@ -121,6 +121,7 @@ export function compatible(version: unknown, state: unknown) {
   );
 }
 let storageBlocked = false;
+let hydratedValue: string | undefined;
 const guardedStorage: StateStorage = {
   getItem: async (key) => {
     const raw = await localStorageAdapter.getItem(key);
@@ -130,10 +131,16 @@ const guardedStorage: StateStorage = {
     const envelope: unknown = JSON.parse(raw);
     if (!isObject(envelope) || !compatible(envelope.version, envelope.state))
       throw new Error("Dados locais inválidos ou incompatíveis.");
+    const { tournaments, profile, draft } = envelope.state as Persisted;
+    hydratedValue = JSON.stringify({
+      state: { schema: "local-formats", tournaments, profile, draft },
+      version: storageVersion,
+    });
     return raw;
   },
   setItem: async (key, value) => {
-    if (storageBlocked) return;
+    if (storageBlocked || value === hydratedValue) return;
+    hydratedValue = undefined;
     try {
       await localStorageAdapter.setItem(key, value);
     } catch {

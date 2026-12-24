@@ -31,6 +31,31 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
+test.each([1, 2])(
+  "hydrating v%i preserves the original bytes until an edit",
+  async (version) => {
+    const raw = JSON.stringify(
+      {
+        version,
+        state: {
+          ...savedState(),
+          ...(version === 2 ? { schema: "local-formats" } : {}),
+        },
+      },
+      null,
+      2,
+    );
+    await AsyncStorage.setItem(key, raw);
+    const store = reopenApp();
+    await store.persist.rehydrate();
+    expect(store.getState().storageError).toBeNull();
+    expect(await AsyncStorage.getItem(key)).toBe(raw);
+    store.getState().updateDraft({ name: "Novo" });
+    await waitFor(async () =>
+      expect(JSON.parse((await AsyncStorage.getItem(key))!).version).toBe(3),
+    );
+  },
+);
 test.each([
   ["objeto sem estado", "{}"],
   ["null", "null"],

@@ -88,6 +88,31 @@ test.each([8, 16] as const)("cup %i", (n) => {
   expect(correction.impact).toBeTruthy();
   expect(correction.next.bracket!.championId).toBeUndefined();
 });
+test("a tie for first requires an explicit seeding order", () => {
+  let c = draws(16);
+  const g = c.groups[0].games;
+  const [a, b] = g.drawOrder;
+  for (const m of g.matches) {
+    const pts = (id: string | null) => (id === a || id === b ? 2 : 0);
+    c = previewScore(
+      c,
+      0,
+      m.id,
+      pts(m.participant1Id),
+      pts(m.participant2Id),
+    ).next;
+  }
+  expect(qualification(c.groups[0]).options).toEqual([
+    [a, b],
+    [a, b],
+  ]);
+  expect(() => confirmBracket(c)).toThrow();
+  const first = confirmBracket(choosePlaces(c, 0, [a, b])),
+    second = confirmBracket(choosePlaces(c, 0, [b, a]));
+  expect(first.bracket!.matches[0].participant1Id).toBe(a);
+  expect(second.bracket!.matches[0].participant1Id).toBe(b);
+  expect(second.bracket!.matches[2].participant2Id).toBe(a);
+});
 test("second and third need a choice, a harmless edit keeps the title", () => {
   let c = draws(8);
   const g = c.groups[0].games;

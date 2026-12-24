@@ -21,10 +21,13 @@ async function visible(target: Locator, info: TestInfo, state: string) {
         fits: document.documentElement.scrollWidth <= innerWidth,
       };
     });
+  const nav = page.getByTestId("floating-navigation");
+  await expect(nav).toBeVisible();
+  const top = (await nav.boundingBox())!.y;
   const initial = await probe();
   const b = (await target.boundingBox())!;
   console.log(
-    JSON.stringify(initial),
+    JSON.stringify({ ...initial, top }),
     info.project.name,
     state,
     Math.round(b.y),
@@ -32,11 +35,34 @@ async function visible(target: Locator, info: TestInfo, state: string) {
   );
   await page.screenshot({ path: info.outputPath(state + ".png") });
   expect(initial.fits).toBe(true);
-  if (!initial.center || !initial.bottom) {
+  const clearance = top - b.y - b.height;
+  expect.soft(clearance, state + " antes de rolar").toBeGreaterThanOrEqual(0);
+  if (state === "ranking" || state === "retomada") {
+    expect(b.height).toBeGreaterThanOrEqual(44);
     await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await expect
       .poll(probe)
       .toEqual({ center: true, bottom: true, fits: true });
+    const after = (await target.boundingBox())!;
+    console.log(
+      state,
+      "scroll",
+      b.y - after.y,
+      "bottom",
+      after.y + after.height,
+    );
+    expect(after.y + after.height).toBeLessThanOrEqual(
+      (await nav.boundingBox())!.y,
+    );
+    if (state === "ranking") {
+      expect(after.y).toBeLessThan(b.y);
+      await page.getByRole("button", { name: /3º, .*vitórias, saldo/ }).focus();
+      await page.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+      await expect
+        .poll(probe)
+        .toEqual({ center: true, bottom: true, fits: true });
+    }
     await page.screenshot({ path: info.outputPath(state + "-scroll.png") });
     expect
       .soft(initial, state + " antes de rolar")
